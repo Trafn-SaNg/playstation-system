@@ -5,6 +5,7 @@ export type AuthSession = {
 };
 
 const STORAGE_KEY = 'playstation-system-auth-session';
+export const AUTH_SESSION_EVENT = 'playstation-system-auth-session-change';
 
 export function readAuthSession(): AuthSession | null {
   if (typeof window === 'undefined') return null;
@@ -19,8 +20,10 @@ export function readAuthSession(): AuthSession | null {
 
 export function saveAuthSession(session: AuthSession) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+  window.dispatchEvent(new Event(AUTH_SESSION_EVENT));
 }
 
 export function clearAuthSession() {
   localStorage.removeItem(STORAGE_KEY);
+  window.dispatchEvent(new Event(AUTH_SESSION_EVENT));
 }

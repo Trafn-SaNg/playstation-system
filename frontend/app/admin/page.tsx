@@ -1,6 +1,6 @@
 'use client';
 
-import { type SyntheticEvent, useState } from 'react';
+import { type SyntheticEvent, useEffect, useState } from 'react';
 import Link from '@/components/app-link';
 import { Bar, BarChart, CartesianGrid, XAxis } from 'recharts';
 import {
@@ -26,6 +26,11 @@ import {
   Users,
 } from 'lucide-react';
 import { api } from '@/lib/api';
+import {
+  clearAuthSession,
+  readAuthSession,
+  saveAuthSession,
+} from '@/lib/auth-session';
 import {
   demoCustomer,
   demoDashboard,
@@ -126,6 +131,7 @@ export default function AdminPage() {
   const [demoMode, setDemoMode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [restoring, setRestoring] = useState(true);
 
   const loadAdminData = async (accessToken: string) => {
     const [
@@ -163,6 +169,37 @@ export default function AdminPage() {
     setSupportTickets(ticketData);
   };
 
+  useEffect(() => {
+    const session = readAuthSession();
+    if (!session?.roles.includes('ADMIN')) {
+      const frame = requestAnimationFrame(() => setRestoring(false));
+      return () => cancelAnimationFrame(frame);
+    }
+
+    let cancelled = false;
+    const frame = requestAnimationFrame(() => {
+      loadAdminData(session.accessToken)
+        .then(() => {
+          if (cancelled) return;
+          setToken(session.accessToken);
+          setAdminName(session.fullName);
+        })
+        .catch(() => {
+          clearAuthSession();
+          if (!cancelled)
+            setError('Phiên quản trị đã hết hạn. Vui lòng đăng nhập lại.');
+        })
+        .finally(() => {
+          if (!cancelled) setRestoring(false);
+        });
+    });
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+
   const login = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
     setBusy(true);
@@ -177,6 +214,7 @@ export default function AdminPage() {
       if (!result.roles.includes('ADMIN'))
         throw new Error('Tài khoản này không có quyền quản trị');
       await loadAdminData(result.accessToken);
+      saveAuthSession(result);
       setToken(result.accessToken);
       setAdminName(result.fullName);
       setDemoMode(false);
@@ -203,6 +241,7 @@ export default function AdminPage() {
         inviteCode: formText(form, 'inviteCode'),
       });
       await loadAdminData(result.accessToken);
+      saveAuthSession(result);
       setToken(result.accessToken);
       setAdminName(result.fullName);
       setDemoMode(false);
@@ -528,6 +567,18 @@ export default function AdminPage() {
     }
   };
 
+  if (restoring)
+    return (
+      <main className="grid min-h-screen place-items-center bg-[#f4f7fb]">
+        <div className="text-center">
+          <Loader2 className="mx-auto size-8 animate-spin text-primary" />
+          <p className="mt-3 text-sm text-muted-foreground">
+            Đang xác thực quyền quản trị...
+          </p>
+        </div>
+      </main>
+    );
+
   if (!token && !demoMode)
     return (
       <LoginScreen
@@ -535,10 +586,6 @@ export default function AdminPage() {
         register={registerAdmin}
         busy={busy}
         error={error}
-        onDemo={() => {
-          setDemoMode(true);
-          setError('');
-        }}
       />
     );
 
@@ -610,6 +657,7 @@ export default function AdminPage() {
           <p className="mt-1 text-xs text-blue-200/60">Administrator</p>
           <button
             onClick={() => {
+              clearAuthSession();
               setToken('');
               setDemoMode(false);
             }}
@@ -722,13 +770,11 @@ function LoginScreen({
   register,
   busy,
   error,
-  onDemo,
 }: {
   login: (event: SyntheticEvent<HTMLFormElement>) => void;
   register: (event: SyntheticEvent<HTMLFormElement>) => void;
   busy: boolean;
   error: string;
-  onDemo: () => void;
 }) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const isLogin = mode === 'login';
@@ -807,7 +853,6 @@ function LoginScreen({
                 id="adminEmail"
                 name="email"
                 type="email"
-                defaultValue={isLogin ? 'admin@playstationsystem.vn' : ''}
                 required
                 className="mt-2 h-11"
               />
@@ -823,7 +868,6 @@ function LoginScreen({
                 name="password"
                 type="password"
                 minLength={8}
-                defaultValue={isLogin ? 'Admin@123' : ''}
                 required
                 className="mt-2 h-11"
               />
@@ -852,7 +896,6 @@ function LoginScreen({
                   <Input
                     id="adminInviteCode"
                     name="inviteCode"
-                    defaultValue="PLAYSTATION-SYSTEM-ADMIN-2026"
                     required
                     className="mt-2 h-11"
                   />
@@ -885,16 +928,6 @@ function LoginScreen({
               </>
             )}
           </Button>
-          {isLogin && (
-            <Button
-              type="button"
-              onClick={onDemo}
-              variant="outline"
-              className="mt-3 h-10 w-full rounded-xl"
-            >
-              Xem giao diện bằng dữ liệu mẫu
-            </Button>
-          )}
           <button
             type="button"
             onClick={() => setMode(isLogin ? 'register' : 'login')}
@@ -904,11 +937,6 @@ function LoginScreen({
               ? 'Chưa có tài khoản quản trị? Đăng ký'
               : 'Đã có tài khoản? Đăng nhập'}
           </button>
-          {isLogin && (
-            <p className="mt-4 text-center text-xs text-muted-foreground">
-              Tài khoản demo đã được điền sẵn.
-            </p>
-          )}
         </form>
       </section>
     </main>
