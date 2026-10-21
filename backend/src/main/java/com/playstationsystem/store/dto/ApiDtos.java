@@ -59,6 +59,13 @@ public final class ApiDtos {
             @Min(1) @Max(5) int rating, @NotBlank String title, @NotBlank String comment) {}
     public record ReviewView(String id, String customerName, int rating, String title,
                              String comment, boolean verifiedPurchase, Instant createdAt) {}
+    public record CustomerOrderReviewRequest(
+            @NotBlank String sku, @Min(1) @Max(5) int rating,
+            @NotBlank String title, @NotBlank String comment) {}
+    public record AdminReviewView(
+            String id, String productId, String productName, String sku, String orderCode,
+            String customerName, String email, int rating, String title, String comment,
+            boolean verifiedPurchase, boolean approved, Instant createdAt) {}
 
     public record OrderStatusRequest(@NotNull Order.OrderStatus status) {}
     public record InventoryAdjustmentRequest(@NotBlank String sku, @NotBlank String warehouseCode, int quantityChange, String note) {}

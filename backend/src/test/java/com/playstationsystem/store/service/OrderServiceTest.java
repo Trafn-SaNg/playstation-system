@@ -65,4 +65,30 @@ class OrderServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("Không thể chuyển đơn");
     }
+
+    @Test
+    void customerCanCancelOnlyOwnPendingOrder() {
+        Order order = Order.builder().id("o1").code("PS01").email("buyer@example.com")
+                .status(Order.OrderStatus.PENDING)
+                .items(List.of(Order.OrderItem.builder().sku("PS5-SLIM").quantity(1).build()))
+                .build();
+        when(orders.findById("o1")).thenReturn(Optional.of(order));
+        when(orders.save(order)).thenReturn(order);
+
+        Order result = service.cancelByCustomer("o1", "buyer@example.com");
+
+        assertThat(result.getStatus()).isEqualTo(Order.OrderStatus.CANCELLED);
+        verify(inventoryService).release("PS5-SLIM", 1, "PS01");
+    }
+
+    @Test
+    void customerCannotCancelConfirmedOrder() {
+        Order order = Order.builder().id("o1").code("PS01").email("buyer@example.com")
+                .status(Order.OrderStatus.CONFIRMED).build();
+        when(orders.findById("o1")).thenReturn(Optional.of(order));
+
+        assertThatThrownBy(() -> service.cancelByCustomer("o1", "buyer@example.com"))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("đã được xác nhận");
+    }
 }

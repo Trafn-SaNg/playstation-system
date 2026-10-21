@@ -119,10 +119,27 @@ public class OrderService {
         return orders.save(order);
     }
 
+    public synchronized Order cancelByCustomer(String id, String email) {
+        Order order = orders.findById(id)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng"));
+        if (!order.getEmail().equalsIgnoreCase(email)) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "Bạn không có quyền hủy đơn hàng này");
+        }
+        if (order.getStatus() != Order.OrderStatus.PENDING) {
+            throw new BusinessException(HttpStatus.CONFLICT,
+                    "Đơn hàng đã được xác nhận nên không thể hủy");
+        }
+        order.getItems().forEach(item ->
+                inventoryService.release(item.getSku(), item.getQuantity(), order.getCode()));
+        order.setStatus(Order.OrderStatus.CANCELLED);
+        order.setUpdatedAt(Instant.now());
+        return orders.save(order);
+    }
+
     private void validateTransition(Order.OrderStatus current, Order.OrderStatus next) {
         Map<Order.OrderStatus, EnumSet<Order.OrderStatus>> transitions = Map.of(
                 Order.OrderStatus.PENDING, EnumSet.of(Order.OrderStatus.CONFIRMED, Order.OrderStatus.CANCELLED),
-                Order.OrderStatus.CONFIRMED, EnumSet.of(Order.OrderStatus.PACKING, Order.OrderStatus.CANCELLED),
+                Order.OrderStatus.CONFIRMED, EnumSet.of(Order.OrderStatus.PACKING, Order.OrderStatus.SHIPPING, Order.OrderStatus.CANCELLED),
                 Order.OrderStatus.PACKING, EnumSet.of(Order.OrderStatus.SHIPPING, Order.OrderStatus.CANCELLED),
                 Order.OrderStatus.SHIPPING, EnumSet.of(Order.OrderStatus.DELIVERED),
                 Order.OrderStatus.DELIVERED, EnumSet.of(Order.OrderStatus.COMPLETED),

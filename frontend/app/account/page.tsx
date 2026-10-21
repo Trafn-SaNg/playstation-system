@@ -1,19 +1,27 @@
 'use client';
 
 import { type SyntheticEvent, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from '@/components/app-link';
 import {
   Award,
   Boxes,
+  CheckCircle2,
   CircleUserRound,
+  Clock3,
   Gamepad2,
   Headphones,
   Loader2,
   LogOut,
   MapPin,
+  PackageCheck,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
+  Star,
   TicketCheck,
+  Truck,
+  XCircle,
 } from 'lucide-react';
 import { StoreHeader } from '@/components/store-header';
 import { Badge } from '@/components/ui/badge';
@@ -26,12 +34,6 @@ import {
   readAuthSession,
   saveAuthSession,
 } from '@/lib/auth-session';
-import {
-  demoCustomer,
-  demoOrders,
-  demoSupportTickets,
-  demoWarrantyClaims,
-} from '@/lib/demo-data';
 import type {
   CustomerProfile,
   Order,
@@ -45,15 +47,35 @@ const money = new Intl.NumberFormat('vi-VN', {
 });
 const orderLabel: Record<string, string> = {
   PENDING: 'Chờ xác nhận',
-  CONFIRMED: 'Đã xác nhận',
-  PACKING: 'Đóng gói',
-  SHIPPING: 'Đang giao',
-  DELIVERED: 'Đã giao',
-  COMPLETED: 'Hoàn thành',
+  CONFIRMED: 'Chờ lấy hàng',
+  PACKING: 'Chờ lấy hàng',
+  SHIPPING: 'Chờ giao hàng',
+  DELIVERED: 'Đánh giá',
+  COMPLETED: 'Đánh giá',
   CANCELLED: 'Đã hủy',
 };
 
+type OrderStage = 'confirmation' | 'pickup' | 'shipping' | 'review';
+const orderStages: Array<{
+  value: OrderStage;
+  label: string;
+  description: string;
+  icon: typeof Clock3;
+}> = [
+  { value: 'confirmation', label: 'Chờ xác nhận', description: 'Có thể hủy đơn', icon: Clock3 },
+  { value: 'pickup', label: 'Chờ lấy hàng', description: 'Đơn đã xác nhận', icon: PackageCheck },
+  { value: 'shipping', label: 'Chờ giao hàng', description: 'Đang vận chuyển', icon: Truck },
+  { value: 'review', label: 'Đánh giá', description: 'Sản phẩm đã nhận', icon: Star },
+];
+const stageStatuses: Record<OrderStage, Order['status'][]> = {
+  confirmation: ['PENDING'],
+  pickup: ['CONFIRMED', 'PACKING'],
+  shipping: ['SHIPPING'],
+  review: ['DELIVERED', 'COMPLETED'],
+};
+
 export default function AccountPage() {
+  const router = useRouter();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -62,6 +84,8 @@ export default function AccountPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [claims, setClaims] = useState<WarrantyClaim[]>([]);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [sessionToken, setSessionToken] = useState('');
+  const [orderStage, setOrderStage] = useState<OrderStage>('confirmation');
 
   const load = async (accessToken: string) => {
     const [user, orderData, claimData, ticketData] = await Promise.all([
@@ -77,41 +101,48 @@ export default function AccountPage() {
   };
   useEffect(() => {
     const session = readAuthSession();
+    if (session?.roles.includes('ADMIN')) {
+      router.replace('/admin');
+      return;
+    }
     if (!session?.roles.includes('CUSTOMER')) {
       const frame = requestAnimationFrame(() => setRestoring(false));
       return () => cancelAnimationFrame(frame);
     }
     let cancelled = false;
-    Promise.all([
-      api.customerProfile(session.accessToken),
-      api.customerOrders(session.accessToken),
-      api.customerClaims(session.accessToken),
-      api.customerTickets(session.accessToken),
-    ])
-      .then(([user, orderData, claimData, ticketData]) => {
-        if (cancelled) return;
-        setProfile(user);
-        setOrders(orderData);
-        setClaims(claimData);
-        setTickets(ticketData);
-      })
-      .catch(() => clearAuthSession())
-      .finally(() => {
-        if (!cancelled) setRestoring(false);
-      });
+    const frame = requestAnimationFrame(() => {
+      setSessionToken(session.accessToken);
+      Promise.all([
+        api.customerProfile(session.accessToken),
+        api.customerOrders(session.accessToken),
+        api.customerClaims(session.accessToken),
+        api.customerTickets(session.accessToken),
+      ])
+        .then(([user, orderData, claimData, ticketData]) => {
+          if (cancelled) return;
+          setProfile(user);
+          setOrders(orderData);
+          setClaims(claimData);
+          setTickets(ticketData);
+        })
+        .catch(() => clearAuthSession())
+        .finally(() => {
+          if (!cancelled) setRestoring(false);
+        });
+    });
     return () => {
       cancelled = true;
+      cancelAnimationFrame(frame);
     };
-  }, []);
+  }, [router]);
 
-  const demo = () => {
-    clearAuthSession();
-    setProfile(demoCustomer);
-    setOrders(demoOrders);
-    setClaims(demoWarrantyClaims);
-    setTickets(demoSupportTickets);
-    setError('');
-  };
+  useEffect(() => {
+    if (!sessionToken || !profile) return;
+    const timer = window.setInterval(() => {
+      api.customerOrders(sessionToken).then(setOrders).catch(() => undefined);
+    }, 10_000);
+    return () => window.clearInterval(timer);
+  }, [profile, sessionToken]);
   const authenticate = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
     setBusy(true);
@@ -131,14 +162,34 @@ export default function AccountPage() {
               password: text('password'),
               phone: text('phone'),
             });
-      if (!result.roles.includes('CUSTOMER'))
-        throw new Error('Tài khoản này không thuộc khu vực khách hàng');
-      await load(result.accessToken);
       saveAuthSession(result);
+      if (result.roles.includes('ADMIN')) {
+        router.push('/admin');
+        return;
+      }
+      if (!result.roles.includes('CUSTOMER'))
+        throw new Error('Tài khoản chưa được phân quyền sử dụng hệ thống');
+      await load(result.accessToken);
+      setSessionToken(result.accessToken);
     } catch (caught) {
       setError(
         caught instanceof Error ? caught.message : 'Không thể đăng nhập',
       );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const cancelOrder = async (order: Order) => {
+    if (!sessionToken || order.status !== 'PENDING') return;
+    if (!window.confirm(`Hủy đơn ${order.code}? Thao tác này không thể hoàn tác.`)) return;
+    setBusy(true);
+    setError('');
+    try {
+      const updated = await api.cancelCustomerOrder(sessionToken, order.id);
+      setOrders((current) => current.map((item) => item.id === updated.id ? updated : item));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Không thể hủy đơn hàng');
     } finally {
       setBusy(false);
     }
@@ -203,14 +254,14 @@ export default function AccountPage() {
             className="h-fit rounded-[2rem] border bg-card p-7 shadow-xl sm:p-9"
           >
             <p className="text-xs font-bold uppercase tracking-[.18em] text-primary">
-              Tài khoản khách hàng
+              Cổng đăng nhập PlayStation System
             </p>
             <h2 className="mt-2 text-3xl font-black">
               {mode === 'login' ? 'Chào mừng trở lại' : 'Gia nhập PlayStation System'}
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
               {mode === 'login'
-                ? 'Đăng nhập để quản lý hành trình mua sắm.'
+                ? 'Một cổng duy nhất dành cho khách hàng và quản trị viên.'
                 : 'Tạo tài khoản và nhận ngay 100 điểm.'}
             </p>
             <div className="mt-7 space-y-4">
@@ -224,7 +275,6 @@ export default function AccountPage() {
                 required
                 name="email"
                 type="email"
-                defaultValue={mode === 'login' ? 'customer@playstationsystem.vn' : ''}
                 placeholder="Email"
               />
               <Input
@@ -232,7 +282,6 @@ export default function AccountPage() {
                 name="password"
                 type="password"
                 minLength={8}
-                defaultValue={mode === 'login' ? 'Customer@123' : ''}
                 placeholder="Mật khẩu tối thiểu 8 ký tự"
               />
             </div>
@@ -251,14 +300,6 @@ export default function AccountPage() {
               ) : (
                 'Tạo tài khoản'
               )}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={demo}
-              className="mt-3 h-10 w-full"
-            >
-              Xem tài khoản mẫu
             </Button>
             <button
               type="button"
@@ -301,6 +342,7 @@ export default function AccountPage() {
               setOrders([]);
               setClaims([]);
               setTickets([]);
+              setSessionToken('');
             }}
           >
             <LogOut /> Đăng xuất
@@ -339,37 +381,81 @@ export default function AccountPage() {
             <TabsTrigger value="support">Hỗ trợ</TabsTrigger>
             <TabsTrigger value="profile">Hồ sơ</TabsTrigger>
           </TabsList>
-          <TabsContent value="orders" className="mt-5 space-y-3">
-            {orders.length ? (
-              orders.map((order) => (
-                <article
-                  key={order.id}
-                  className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card p-5"
-                >
-                  <div>
-                    <strong>{order.code}</strong>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {new Date(order.createdAt).toLocaleDateString('vi-VN')} •{' '}
-                      {order.items.length || 1} sản phẩm
-                    </p>
+          <TabsContent value="orders" className="mt-5">
+            <div className="grid gap-3 md:grid-cols-4">
+              {orderStages.map(({ value, label, description, icon: Icon }) => {
+                const count = orders.filter((order) => stageStatuses[value].includes(order.status)).length;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setOrderStage(value)}
+                    className={`rounded-2xl border p-4 text-left transition ${orderStage === value ? 'border-primary bg-blue-50 shadow-sm' : 'bg-card hover:border-blue-200'}`}
+                  >
+                    <span className="flex items-start justify-between gap-3">
+                      <span className={`grid size-10 place-items-center rounded-xl ${orderStage === value ? 'bg-primary text-white' : 'bg-muted text-muted-foreground'}`}>
+                        <Icon className="size-5" />
+                      </span>
+                      <strong className="text-2xl">{count}</strong>
+                    </span>
+                    <strong className="mt-3 block text-sm">{label}</strong>
+                    <span className="mt-1 block text-xs text-muted-foreground">{description}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-5 flex items-center justify-between gap-3">
+              <div>
+                <h3 className="font-bold">{orderStages.find((stage) => stage.value === orderStage)?.label}</h3>
+                <p className="text-xs text-muted-foreground">Trạng thái được đồng bộ tự động với trung tâm quản trị.</p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => sessionToken && api.customerOrders(sessionToken).then(setOrders).catch((caught) => setError(caught instanceof Error ? caught.message : 'Không thể làm mới đơn hàng'))}
+              >
+                <RefreshCw /> Làm mới
+              </Button>
+            </div>
+
+            <div className="mt-4 space-y-4">
+              {orders.filter((order) => stageStatuses[orderStage].includes(order.status)).length ? (
+                orders
+                  .filter((order) => stageStatuses[orderStage].includes(order.status))
+                  .map((order) => (
+                    <OrderCard
+                      key={order.id}
+                      order={order}
+                      token={sessionToken}
+                      busy={busy}
+                      onCancel={cancelOrder}
+                    />
+                  ))
+              ) : (
+                <Empty
+                  text={`Không có đơn ở trạng thái ${orderStages.find((stage) => stage.value === orderStage)?.label.toLowerCase()}.`}
+                  href="/catalog"
+                  action="Tiếp tục mua sắm"
+                />
+              )}
+              {orders.some((order) => order.status === 'CANCELLED') && orderStage === 'confirmation' && (
+                <details className="rounded-2xl border bg-card p-5">
+                  <summary className="cursor-pointer text-sm font-semibold text-muted-foreground">
+                    Đơn đã hủy ({orders.filter((order) => order.status === 'CANCELLED').length})
+                  </summary>
+                  <div className="mt-4 space-y-2">
+                    {orders.filter((order) => order.status === 'CANCELLED').map((order) => (
+                      <div key={order.id} className="flex items-center justify-between rounded-xl bg-muted/60 p-3 text-sm">
+                        <span><strong>{order.code}</strong><span className="ml-2 text-muted-foreground">{new Date(order.createdAt).toLocaleDateString('vi-VN')}</span></span>
+                        <Badge className="bg-rose-100 text-rose-700">Đã hủy</Badge>
+                      </div>
+                    ))}
                   </div>
-                  <div className="text-right">
-                    <Badge className="bg-blue-100 text-blue-700">
-                      {orderLabel[order.status]}
-                    </Badge>
-                    <strong className="mt-2 block text-primary">
-                      {money.format(order.total)}
-                    </strong>
-                  </div>
-                </article>
-              ))
-            ) : (
-              <Empty
-                text="Bạn chưa có đơn hàng nào."
-                href="/catalog"
-                action="Bắt đầu mua sắm"
-              />
-            )}
+                </details>
+              )}
+            </div>
           </TabsContent>
           <TabsContent value="warranty" className="mt-5 space-y-3">
             {claims.length ? (
@@ -472,6 +558,131 @@ export default function AccountPage() {
         </Tabs>
       </div>
     </main>
+  );
+}
+
+function OrderCard({
+  order,
+  token,
+  busy,
+  onCancel,
+}: {
+  order: Order;
+  token: string;
+  busy: boolean;
+  onCancel: (order: Order) => void;
+}) {
+  const reviewReady = order.status === 'DELIVERED' || order.status === 'COMPLETED';
+  return (
+    <article className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b bg-muted/30 p-5">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <strong>{order.code}</strong>
+            <Badge className={order.status === 'PENDING' ? 'bg-amber-100 text-amber-700' : reviewReady ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'}>
+              {orderLabel[order.status]}
+            </Badge>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Đặt ngày {new Date(order.createdAt).toLocaleDateString('vi-VN')} • {order.items.length} sản phẩm
+          </p>
+        </div>
+        <div className="text-right">
+          <strong className="block text-primary">{money.format(order.total)}</strong>
+          {order.status === 'PENDING' ? (
+            <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => onCancel(order)} className="mt-2 border-rose-200 text-rose-700 hover:bg-rose-50">
+              <XCircle /> Hủy đơn
+            </Button>
+          ) : (
+            <p className="mt-2 flex items-center justify-end gap-1 text-xs text-muted-foreground">
+              <CheckCircle2 className="size-3.5" /> Đơn đã được xác nhận, không thể hủy
+            </p>
+          )}
+        </div>
+      </div>
+      <div className="divide-y">
+        {order.items.map((item) => (
+          <div key={`${order.id}-${item.sku}`} className="p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <strong className="text-sm">{item.productName}</strong>
+                <p className="mt-1 text-xs text-muted-foreground">{item.variantName} • SKU {item.sku} • SL {item.quantity}</p>
+              </div>
+              <span className="text-sm font-semibold">{money.format(item.lineTotal)}</span>
+            </div>
+            {reviewReady && <ReviewForm order={order} item={item} token={token} />}
+          </div>
+        ))}
+      </div>
+    </article>
+  );
+}
+
+function ReviewForm({
+  order,
+  item,
+  token,
+}: {
+  order: Order;
+  item: Order['items'][number];
+  token: string;
+}) {
+  const [submitted, setSubmitted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const fieldId = `review-${order.id}-${item.sku}`.replace(/[^a-zA-Z0-9-_]/g, '-');
+
+  const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const text = (key: string) => {
+      const value = form.get(key);
+      return typeof value === 'string' ? value : '';
+    };
+    setBusy(true);
+    setMessage('');
+    try {
+      await api.createCustomerReview(token, order.id, {
+        sku: item.sku,
+        rating: Number(text('rating')),
+        title: text('title'),
+        comment: text('comment'),
+      });
+      setSubmitted(true);
+      setMessage('Đánh giá đã được ghi nhận. Cảm ơn bạn!');
+    } catch (caught) {
+      const text = caught instanceof Error ? caught.message : 'Không thể gửi đánh giá';
+      setMessage(text);
+      if (text.toLowerCase().includes('đã được đánh giá')) setSubmitted(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (submitted)
+    return <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700"><CheckCircle2 className="mr-2 inline size-4" />{message}</p>;
+
+  return (
+    <form onSubmit={submit} className="mt-4 grid gap-3 rounded-xl border border-blue-100 bg-blue-50/50 p-4 md:grid-cols-[120px_1fr]">
+      <label htmlFor={`${fieldId}-rating`} className="text-xs font-semibold text-muted-foreground">
+        Số sao
+        <select id={`${fieldId}-rating`} name="rating" defaultValue="5" className="mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm">
+          {[5, 4, 3, 2, 1].map((rating) => <option key={rating} value={rating}>{rating} sao</option>)}
+        </select>
+      </label>
+      <label htmlFor={`${fieldId}-title`} className="text-xs font-semibold text-muted-foreground">
+        Tiêu đề
+        <Input id={`${fieldId}-title`} required name="title" className="mt-1 bg-white" placeholder="Tóm tắt trải nghiệm" />
+      </label>
+      <label htmlFor={`${fieldId}-comment`} className="text-xs font-semibold text-muted-foreground md:col-span-2">
+        Nội dung đánh giá
+        <textarea id={`${fieldId}-comment`} required name="comment" rows={3} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" placeholder="Chia sẻ cảm nhận về sản phẩm đã nhận..." />
+      </label>
+      {message && <p className="text-xs text-rose-700 md:col-span-2">{message}</p>}
+      <Button type="submit" size="sm" disabled={busy || !token} className="md:col-span-2 md:justify-self-end">
+        {busy ? <><Loader2 className="animate-spin" /> Đang gửi...</> : <><Star /> Gửi đánh giá</>}
+      </Button>
+    </form>
   );
 }
 

@@ -1,4 +1,4 @@
-import type { CouponQuote, CustomerProfile, Dashboard, InventoryItem, Order, OrderStatus, Product, PurchaseOrder, Review, SerialNumber, Supplier, SupportTicket, WarrantyClaim } from './types';
+import type { AdminReview, CouponQuote, CustomerProfile, Dashboard, InventoryItem, Order, OrderStatus, Product, PurchaseOrder, Review, SerialNumber, Supplier, SupportTicket, WarrantyClaim } from './types';
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080/api';
 
@@ -43,6 +43,8 @@ export const api = {
   customerProfile: (token: string) => request<CustomerProfile>('/customer/profile', { headers: { Authorization: `Bearer ${token}` } }),
   updateCustomerProfile: (token: string, payload: unknown) => request<CustomerProfile>('/customer/profile', { method: 'PATCH', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
   customerOrders: (token: string) => request<Order[]>('/customer/orders', { headers: { Authorization: `Bearer ${token}` } }),
+  cancelCustomerOrder: (token: string, id: string) => request<Order>(`/customer/orders/${id}/cancel`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` } }),
+  createCustomerReview: (token: string, orderId: string, payload: { sku: string; rating: number; title: string; comment: string }) => request<AdminReview>(`/customer/orders/${orderId}/reviews`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
   customerClaims: (token: string) => request<WarrantyClaim[]>('/customer/warranty-claims', { headers: { Authorization: `Bearer ${token}` } }),
   customerTickets: (token: string) => request<SupportTicket[]>('/customer/support-tickets', { headers: { Authorization: `Bearer ${token}` } }),
   lookupWarranty: (serial: string) => request<SerialNumber>(`/warranty/${encodeURIComponent(serial)}`),
@@ -52,6 +54,7 @@ export const api = {
   dashboard: (token: string) => request<Dashboard>('/admin/dashboard', { headers: { Authorization: `Bearer ${token}` } }),
   inventory: (token: string) => request<InventoryItem[]>('/admin/inventory', { headers: { Authorization: `Bearer ${token}` } }),
   orders: (token: string) => request<Order[]>('/admin/orders', { headers: { Authorization: `Bearer ${token}` } }),
+  adminReviews: (token: string) => request<AdminReview[]>('/admin/reviews', { headers: { Authorization: `Bearer ${token}` } }),
   adminProducts: (token: string) => request<Product[]>('/products', { headers: { Authorization: `Bearer ${token}` } }),
   createProduct: (token: string, payload: unknown) => request<Product>('/admin/products', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
   serials: (token: string, sku = '') => request<SerialNumber[]>(`/admin/serials${sku ? `?sku=${encodeURIComponent(sku)}` : ''}`, { headers: { Authorization: `Bearer ${token}` } }),

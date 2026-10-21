@@ -2,6 +2,8 @@ package com.playstationsystem.store.controller;
 
 import static com.playstationsystem.store.dto.ApiDtos.ProfileUpdateRequest;
 import static com.playstationsystem.store.dto.ApiDtos.UserView;
+import static com.playstationsystem.store.dto.ApiDtos.CustomerOrderReviewRequest;
+import static com.playstationsystem.store.dto.ApiDtos.AdminReviewView;
 
 import java.util.List;
 import jakarta.validation.Valid;
@@ -9,6 +11,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -17,15 +21,23 @@ import com.playstationsystem.store.model.SupportTicket;
 import com.playstationsystem.store.model.WarrantyClaim;
 import com.playstationsystem.store.service.AfterSalesService;
 import com.playstationsystem.store.service.CustomerService;
+import com.playstationsystem.store.service.OrderService;
+import com.playstationsystem.store.service.ReviewService;
 
 @RestController
 @RequestMapping("/api/customer")
 public class CustomerController {
     private final CustomerService customers;
     private final AfterSalesService afterSales;
+    private final OrderService orders;
+    private final ReviewService reviews;
 
-    public CustomerController(CustomerService customers, AfterSalesService afterSales) {
-        this.customers = customers; this.afterSales = afterSales;
+    public CustomerController(CustomerService customers, AfterSalesService afterSales,
+                              OrderService orders, ReviewService reviews) {
+        this.customers = customers;
+        this.afterSales = afterSales;
+        this.orders = orders;
+        this.reviews = reviews;
     }
 
     @GetMapping("/profile")
@@ -38,6 +50,18 @@ public class CustomerController {
 
     @GetMapping("/orders")
     public List<Order> orders(@AuthenticationPrincipal Jwt jwt) { return customers.orders(jwt.getSubject()); }
+
+    @PatchMapping("/orders/{id}/cancel")
+    public Order cancelOrder(@PathVariable String id, @AuthenticationPrincipal Jwt jwt) {
+        return orders.cancelByCustomer(id, jwt.getSubject());
+    }
+
+    @PostMapping("/orders/{id}/reviews")
+    public AdminReviewView reviewOrderItem(@PathVariable String id,
+                                           @AuthenticationPrincipal Jwt jwt,
+                                           @Valid @RequestBody CustomerOrderReviewRequest request) {
+        return reviews.createForOrder(jwt.getSubject(), id, request);
+    }
 
     @GetMapping("/warranty-claims")
     public List<WarrantyClaim> claims(@AuthenticationPrincipal Jwt jwt) {

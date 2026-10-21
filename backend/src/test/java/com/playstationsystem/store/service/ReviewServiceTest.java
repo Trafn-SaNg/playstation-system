@@ -1,0 +1,74 @@
+package com.playstationsystem.store.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import com.playstationsystem.store.dto.ApiDtos.CustomerOrderReviewRequest;
+import com.playstationsystem.store.exception.BusinessException;
+import com.playstationsystem.store.model.Order;
+import com.playstationsystem.store.model.Review;
+import com.playstationsystem.store.repository.OrderRepository;
+import com.playstationsystem.store.repository.ProductRepository;
+import com.playstationsystem.store.repository.ReviewRepository;
+
+@ExtendWith(MockitoExtension.class)
+class ReviewServiceTest {
+    @Mock ReviewRepository reviews;
+    @Mock ProductRepository products;
+    @Mock OrderRepository orders;
+    private ReviewService service;
+
+    @BeforeEach
+    void setup() {
+        service = new ReviewService(reviews, products, orders);
+    }
+
+    @Test
+    void deliveredOrderOwnerCanReviewPurchasedSku() {
+        Order order = deliveredOrder();
+        when(orders.findById("o1")).thenReturn(Optional.of(order));
+        when(reviews.existsByEmailIgnoreCaseAndOrderCodeAndSku("buyer@example.com", "PS01", "PS5-SLIM"))
+                .thenReturn(false);
+        when(reviews.save(any(Review.class))).thenAnswer(invocation -> {
+            Review review = invocation.getArgument(0);
+            review.setId("r1");
+            return review;
+        });
+
+        var result = service.createForOrder("buyer@example.com", "o1",
+                new CustomerOrderReviewRequest("PS5-SLIM", 5, "Rất tốt", "Giao nhanh, máy hoạt động ổn định"));
+
+        assertThat(result.sku()).isEqualTo("PS5-SLIM");
+        assertThat(result.orderCode()).isEqualTo("PS01");
+        assertThat(result.verifiedPurchase()).isTrue();
+    }
+
+    @Test
+    void pendingOrderCannotBeReviewed() {
+        Order order = deliveredOrder();
+        order.setStatus(Order.OrderStatus.PENDING);
+        when(orders.findById("o1")).thenReturn(Optional.of(order));
+
+        assertThatThrownBy(() -> service.createForOrder("buyer@example.com", "o1",
+                new CustomerOrderReviewRequest("PS5-SLIM", 5, "Rất tốt", "Nội dung đánh giá")))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("sau khi đã nhận hàng");
+    }
+
+    private Order deliveredOrder() {
+        return Order.builder().id("o1").code("PS01").customerName("Nguyễn Văn A")
+                .email("buyer@example.com").status(Order.OrderStatus.DELIVERED)
+                .items(List.of(Order.OrderItem.builder().productId("p1").sku("PS5-SLIM")
+                        .productName("PlayStation 5 Slim").quantity(1).build()))
+                .build();
+    }
+}

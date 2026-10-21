@@ -17,19 +17,19 @@ import {
   LayoutDashboard,
   Loader2,
   LogOut,
+  MessageSquareText,
   PackageCheck,
   PackagePlus,
   ShieldCheck,
   ShoppingCart,
+  Star,
   TrendingUp,
-  UserPlus,
   Users,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import {
   clearAuthSession,
   readAuthSession,
-  saveAuthSession,
 } from '@/lib/auth-session';
 import {
   demoCustomer,
@@ -44,6 +44,7 @@ import {
   demoWarrantyClaims,
 } from '@/lib/demo-data';
 import type {
+  AdminReview,
   CustomerProfile,
   Dashboard,
   InventoryItem,
@@ -81,6 +82,7 @@ type Page =
   | 'inventory'
   | 'serials'
   | 'procurement'
+  | 'reviews'
   | 'customer-care';
 const money = new Intl.NumberFormat('vi-VN', {
   style: 'currency',
@@ -89,19 +91,18 @@ const money = new Intl.NumberFormat('vi-VN', {
 });
 const statusLabel: Record<OrderStatus, string> = {
   PENDING: 'Chờ xác nhận',
-  CONFIRMED: 'Đã xác nhận',
-  PACKING: 'Đang đóng gói',
-  SHIPPING: 'Đang giao',
-  DELIVERED: 'Đã giao',
-  COMPLETED: 'Hoàn thành',
+  CONFIRMED: 'Chờ lấy hàng',
+  PACKING: 'Chờ lấy hàng',
+  SHIPPING: 'Chờ giao hàng',
+  DELIVERED: 'Đánh giá',
+  COMPLETED: 'Đánh giá',
   CANCELLED: 'Đã hủy',
 };
 const nextStatus: Partial<Record<OrderStatus, OrderStatus>> = {
   PENDING: 'CONFIRMED',
-  CONFIRMED: 'PACKING',
+  CONFIRMED: 'SHIPPING',
   PACKING: 'SHIPPING',
   SHIPPING: 'DELIVERED',
-  DELIVERED: 'COMPLETED',
 };
 const chartConfig = {
   orders: { label: 'Đơn hàng', color: '#1769e0' },
@@ -128,8 +129,8 @@ export default function AdminPage() {
     useState<WarrantyClaim[]>(demoWarrantyClaims);
   const [supportTickets, setSupportTickets] =
     useState<SupportTicket[]>(demoSupportTickets);
+  const [reviews, setReviews] = useState<AdminReview[]>([]);
   const [demoMode, setDemoMode] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [restoring, setRestoring] = useState(true);
 
@@ -145,6 +146,7 @@ export default function AdminPage() {
       customerData,
       claimData,
       ticketData,
+      reviewData,
     ] = await Promise.all([
       api.dashboard(accessToken),
       api.inventory(accessToken),
@@ -156,6 +158,7 @@ export default function AdminPage() {
       api.customers(accessToken),
       api.warrantyClaims(accessToken),
       api.supportTickets(accessToken),
+      api.adminReviews(accessToken),
     ]);
     setDashboard(dashboardData);
     setInventory(inventoryData);
@@ -167,12 +170,16 @@ export default function AdminPage() {
     setCustomers(customerData);
     setWarrantyClaims(claimData);
     setSupportTickets(ticketData);
+    setReviews(reviewData);
   };
 
   useEffect(() => {
     const session = readAuthSession();
     if (!session?.roles.includes('ADMIN')) {
-      const frame = requestAnimationFrame(() => setRestoring(false));
+      const frame = requestAnimationFrame(() => {
+        setRestoring(false);
+        window.location.replace('/account');
+      });
       return () => cancelAnimationFrame(frame);
     }
 
@@ -199,62 +206,6 @@ export default function AdminPage() {
       cancelAnimationFrame(frame);
     };
   }, []);
-
-  const login = async (event: SyntheticEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setBusy(true);
-    setError('');
-    const form = new FormData(event.currentTarget);
-    try {
-      const email = form.get('email');
-      const password = form.get('password');
-      if (typeof email !== 'string' || typeof password !== 'string')
-        throw new Error('Dữ liệu đăng nhập không hợp lệ');
-      const result = await api.login(email, password);
-      if (!result.roles.includes('ADMIN'))
-        throw new Error('Tài khoản này không có quyền quản trị');
-      await loadAdminData(result.accessToken);
-      saveAuthSession(result);
-      setToken(result.accessToken);
-      setAdminName(result.fullName);
-      setDemoMode(false);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Đăng nhập thất bại');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const registerAdmin = async (event: SyntheticEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setBusy(true);
-    setError('');
-    const form = new FormData(event.currentTarget);
-    try {
-      const password = formText(form, 'password');
-      if (password !== formText(form, 'confirmPassword'))
-        throw new Error('Mật khẩu xác nhận không khớp');
-      const result = await api.registerAdmin({
-        fullName: formText(form, 'fullName'),
-        email: formText(form, 'email'),
-        password,
-        inviteCode: formText(form, 'inviteCode'),
-      });
-      await loadAdminData(result.accessToken);
-      saveAuthSession(result);
-      setToken(result.accessToken);
-      setAdminName(result.fullName);
-      setDemoMode(false);
-    } catch (caught) {
-      setError(
-        caught instanceof Error
-          ? caught.message
-          : 'Không thể tạo tài khoản quản trị',
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const advanceOrder = async (order: Order) => {
     const next = nextStatus[order.status];
@@ -581,12 +532,14 @@ export default function AdminPage() {
 
   if (!token && !demoMode)
     return (
-      <LoginScreen
-        login={login}
-        register={registerAdmin}
-        busy={busy}
-        error={error}
-      />
+      <main className="grid min-h-screen place-items-center bg-[#07132f] px-5 text-white">
+        <div className="max-w-md text-center">
+          <Loader2 className="mx-auto size-9 animate-spin text-blue-400" />
+          <h1 className="mt-5 text-2xl font-black">Đang chuyển đến cổng đăng nhập chung</h1>
+          <p className="mt-2 text-sm text-blue-100/70">Khách hàng và quản trị viên sử dụng cùng một trang đăng nhập.</p>
+          <Link href="/account" className="mt-5 inline-flex rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold">Đến trang đăng nhập</Link>
+        </div>
+      </main>
     );
 
   return (
@@ -645,6 +598,13 @@ export default function AdminPage() {
             Nhập hàng
           </NavButton>
           <NavButton
+            active={page === 'reviews'}
+            onClick={() => setPage('reviews')}
+            icon={MessageSquareText}
+          >
+            Đánh giá
+          </NavButton>
+          <NavButton
             active={page === 'customer-care'}
             onClick={() => setPage('customer-care')}
             icon={Headphones}
@@ -660,6 +620,7 @@ export default function AdminPage() {
               clearAuthSession();
               setToken('');
               setDemoMode(false);
+              window.location.assign('/account');
             }}
             className="mt-4 flex items-center gap-2 text-xs text-blue-100/70 hover:text-white"
           >
@@ -685,6 +646,18 @@ export default function AdminPage() {
               >
                 <ArrowLeft className="size-4" /> Cửa hàng
               </Link>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="lg:hidden"
+                onClick={() => {
+                  clearAuthSession();
+                  window.location.assign('/account');
+                }}
+              >
+                <LogOut /> Đăng xuất
+              </Button>
             </div>
           </div>
           <div className="flex gap-2 overflow-x-auto px-5 pb-3 lg:hidden">
@@ -696,6 +669,7 @@ export default function AdminPage() {
                 ['inventory', 'Tồn kho'],
                 ['serials', 'Serial'],
                 ['procurement', 'Nhập hàng'],
+                ['reviews', 'Đánh giá'],
                 ['customer-care', 'CSKH'],
               ] as Array<[Page, string]>
             ).map(([value, label]) => (
@@ -750,6 +724,7 @@ export default function AdminPage() {
               onCreate={createPurchase}
             />
           )}
+          {page === 'reviews' && <ReviewsPanel reviews={reviews} />}
           {page === 'customer-care' && (
             <CustomerCarePanel
               customers={customers}
@@ -761,184 +736,6 @@ export default function AdminPage() {
           )}
         </div>
       </div>
-    </main>
-  );
-}
-
-function LoginScreen({
-  login,
-  register,
-  busy,
-  error,
-}: {
-  login: (event: SyntheticEvent<HTMLFormElement>) => void;
-  register: (event: SyntheticEvent<HTMLFormElement>) => void;
-  busy: boolean;
-  error: string;
-}) {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
-  const isLogin = mode === 'login';
-
-  return (
-    <main className="grid min-h-screen bg-[#07132f] lg:grid-cols-2">
-      <section className="relative hidden overflow-hidden p-14 text-white lg:flex lg:flex-col lg:justify-between">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_30%,rgba(43,113,255,.38),transparent_30%),radial-gradient(circle_at_85%_85%,rgba(34,88,195,.3),transparent_28%)]" />
-        <Link href="/" className="relative flex items-center gap-2.5">
-          <span className="grid size-10 place-items-center rounded-xl bg-blue-600">
-            <Gamepad2 />
-          </span>
-          <strong className="text-lg">PLAYSTATION SYSTEM</strong>
-        </Link>
-        <div className="relative max-w-lg">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-300">
-            Warehouse intelligence
-          </p>
-          <h1 className="mt-4 text-5xl font-black leading-tight tracking-[-0.05em]">
-            Mọi đơn hàng.
-            <br />
-            Mọi SKU.
-            <br />
-            Một nơi quản lý.
-          </h1>
-          <p className="mt-5 text-blue-100/65">
-            Theo dõi tồn kho, điều phối đơn hàng và ra quyết định từ dữ liệu
-            thời gian thực.
-          </p>
-        </div>
-        <p className="relative text-xs text-blue-200/45">
-          © 2026 PlayStation System Admin
-        </p>
-      </section>
-      <section className="grid place-items-center bg-[#f7f9fc] px-5 py-10">
-        <form
-          onSubmit={isLogin ? login : register}
-          className="w-full max-w-md rounded-3xl border bg-white p-7 shadow-2xl sm:p-9"
-        >
-          <div className="lg:hidden">
-            <span className="grid size-10 place-items-center rounded-xl bg-primary text-white">
-              <Gamepad2 />
-            </span>
-          </div>
-          <p className="mt-6 text-xs font-bold uppercase tracking-[0.18em] text-primary">
-            Khu vực quản trị
-          </p>
-          <h2 className="mt-2 text-3xl font-black tracking-tight">
-            {isLogin ? 'Đăng nhập' : 'Tạo tài khoản quản trị'}
-          </h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {isLogin
-              ? 'Sử dụng tài khoản được cấp để tiếp tục.'
-              : 'Tài khoản mới cần mã mời quản trị của hệ thống.'}
-          </p>
-          <div className="mt-7 space-y-4">
-            {!isLogin && (
-              <label
-                htmlFor="adminFullName"
-                className="block text-sm font-medium"
-              >
-                Họ và tên
-                <Input
-                  id="adminFullName"
-                  name="fullName"
-                  required
-                  className="mt-2 h-11"
-                  placeholder="Nguyễn Quản Trị"
-                />
-              </label>
-            )}
-            <label htmlFor="adminEmail" className="block text-sm font-medium">
-              Email
-              <Input
-                key={mode}
-                id="adminEmail"
-                name="email"
-                type="email"
-                required
-                className="mt-2 h-11"
-              />
-            </label>
-            <label
-              htmlFor="adminPassword"
-              className="block text-sm font-medium"
-            >
-              Mật khẩu
-              <Input
-                key={`password-${mode}`}
-                id="adminPassword"
-                name="password"
-                type="password"
-                minLength={8}
-                required
-                className="mt-2 h-11"
-              />
-            </label>
-            {!isLogin && (
-              <>
-                <label
-                  htmlFor="adminConfirmPassword"
-                  className="block text-sm font-medium"
-                >
-                  Xác nhận mật khẩu
-                  <Input
-                    id="adminConfirmPassword"
-                    name="confirmPassword"
-                    type="password"
-                    minLength={8}
-                    required
-                    className="mt-2 h-11"
-                  />
-                </label>
-                <label
-                  htmlFor="adminInviteCode"
-                  className="block text-sm font-medium"
-                >
-                  Mã mời quản trị
-                  <Input
-                    id="adminInviteCode"
-                    name="inviteCode"
-                    required
-                    className="mt-2 h-11"
-                  />
-                </label>
-              </>
-            )}
-          </div>
-          {error && (
-            <p
-              role="alert"
-              className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700"
-            >
-              {error}
-            </p>
-          )}
-          <Button
-            type="submit"
-            disabled={busy}
-            className="mt-6 h-11 w-full rounded-xl font-bold"
-          >
-            {busy ? (
-              <>
-                <Loader2 className="animate-spin" /> Đang xử lý...
-              </>
-            ) : isLogin ? (
-              'Đăng nhập hệ thống'
-            ) : (
-              <>
-                <UserPlus /> Tạo tài khoản và đăng nhập
-              </>
-            )}
-          </Button>
-          <button
-            type="button"
-            onClick={() => setMode(isLogin ? 'register' : 'login')}
-            className="mt-5 w-full text-sm font-semibold text-primary"
-          >
-            {isLogin
-              ? 'Chưa có tài khoản quản trị? Đăng ký'
-              : 'Đã có tài khoản? Đăng nhập'}
-          </button>
-        </form>
-      </section>
     </main>
   );
 }
@@ -1658,6 +1455,65 @@ function ProcurementPanel({
             })}
           </div>
         </div>
+      </div>
+    </section>
+  );
+}
+
+function ReviewsPanel({ reviews }: { reviews: AdminReview[] }) {
+  const groups = Object.entries(
+    reviews.reduce<Record<string, AdminReview[]>>((result, review) => {
+      const key = review.sku || 'CHUA-XAC-DINH-SKU';
+      result[key] = [...(result[key] ?? []), review];
+      return result;
+    }, {}),
+  );
+
+  return (
+    <section>
+      <p className="text-sm text-muted-foreground">Phản hồi từ các đơn đã giao, phân theo từng mã hàng</p>
+      <h2 className="mt-1 text-3xl font-black tracking-tight">Đánh giá sản phẩm</h2>
+      <div className="mt-7 grid gap-5 xl:grid-cols-2">
+        {groups.length ? groups.map(([sku, items]) => {
+          const average = items.reduce((sum, item) => sum + item.rating, 0) / items.length;
+          return (
+            <article key={sku} className="overflow-hidden rounded-3xl border bg-white shadow-sm">
+              <div className="flex items-start justify-between gap-4 border-b bg-muted/30 p-5">
+                <div>
+                  <Badge variant="outline">SKU {sku}</Badge>
+                  <h3 className="mt-2 font-bold">{items[0]?.productName}</h3>
+                  <p className="mt-1 text-xs text-muted-foreground">{items.length} đánh giá đã ghi nhận</p>
+                </div>
+                <div className="rounded-2xl bg-amber-50 px-4 py-3 text-center text-amber-600">
+                  <strong className="text-xl">{average.toFixed(1)}</strong>
+                  <p className="mt-0.5 flex items-center gap-1 text-xs"><Star className="size-3.5 fill-current" /> / 5</p>
+                </div>
+              </div>
+              <div className="max-h-[420px] divide-y overflow-y-auto">
+                {items.map((review) => (
+                  <div key={review.id} className="p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <strong className="text-sm">{review.customerName}</strong>
+                        <p className="mt-1 text-xs text-muted-foreground">{review.orderCode ? `Đơn ${review.orderCode}` : review.email}</p>
+                      </div>
+                      <span className="flex text-amber-500" aria-label={`${review.rating} sao`}>
+                        {Array.from({ length: review.rating }).map((_, index) => <Star key={index} className="size-4 fill-current" />)}
+                      </span>
+                    </div>
+                    <h4 className="mt-3 text-sm font-semibold">{review.title}</h4>
+                    <p className="mt-1 text-sm text-muted-foreground">{review.comment}</p>
+                    <p className="mt-3 text-[11px] text-muted-foreground">{new Date(review.createdAt).toLocaleString('vi-VN')} {review.verifiedPurchase && '• Đã mua hàng'}</p>
+                  </div>
+                ))}
+              </div>
+            </article>
+          );
+        }) : (
+          <div className="rounded-3xl border border-dashed bg-white p-12 text-center text-sm text-muted-foreground xl:col-span-2">
+            Chưa có đánh giá sản phẩm nào.
+          </div>
+        )}
       </div>
     </section>
   );

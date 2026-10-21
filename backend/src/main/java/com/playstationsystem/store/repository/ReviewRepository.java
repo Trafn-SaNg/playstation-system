@@ -6,4 +6,6 @@ import com.playstationsystem.store.model.Review;
 
 public interface ReviewRepository extends MongoRepository<Review, String> {
     List<Review> findByProductIdAndApprovedTrueOrderByCreatedAtDesc(String productId);
+    List<Review> findAllByOrderByCreatedAtDesc();
+    boolean existsByEmailIgnoreCaseAndOrderCodeAndSku(String email, String orderCode, String sku);
 }

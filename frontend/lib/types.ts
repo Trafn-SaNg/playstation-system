@@ -106,6 +106,15 @@ export type Review = {
   createdAt: string;
 };
 
+export type AdminReview = Review & {
+  productId: string;
+  productName: string;
+  sku?: string | null;
+  orderCode?: string | null;
+  email: string;
+  approved: boolean;
+};
+
 export type CouponQuote = {
   code: string;
   description: string;

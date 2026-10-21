@@ -2,12 +2,15 @@ package com.playstationsystem.store.service;
 
 import static com.playstationsystem.store.dto.ApiDtos.ReviewCreateRequest;
 import static com.playstationsystem.store.dto.ApiDtos.ReviewView;
+import static com.playstationsystem.store.dto.ApiDtos.CustomerOrderReviewRequest;
+import static com.playstationsystem.store.dto.ApiDtos.AdminReviewView;
 
 import java.time.Instant;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import com.playstationsystem.store.model.Product;
 import com.playstationsystem.store.model.Review;
+import com.playstationsystem.store.model.Order;
 import com.playstationsystem.store.repository.OrderRepository;
 import com.playstationsystem.store.repository.ProductRepository;
 import com.playstationsystem.store.repository.ReviewRepository;
@@ -43,6 +46,43 @@ public class ReviewService {
         return toView(saved);
     }
 
+    public AdminReviewView createForOrder(String email, String orderId, CustomerOrderReviewRequest request) {
+        Order order = orders.findById(orderId)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng"));
+        if (!order.getEmail().equalsIgnoreCase(email)) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "Bạn không có quyền đánh giá đơn hàng này");
+        }
+        if (order.getStatus() != Order.OrderStatus.DELIVERED
+                && order.getStatus() != Order.OrderStatus.COMPLETED) {
+            throw new BusinessException(HttpStatus.CONFLICT,
+                    "Chỉ có thể đánh giá sản phẩm sau khi đã nhận hàng");
+        }
+        Order.OrderItem item = order.getItems().stream()
+                .filter(candidate -> candidate.getSku().equalsIgnoreCase(request.sku()))
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND,
+                        "Sản phẩm không thuộc đơn hàng này"));
+        if (reviews.existsByEmailIgnoreCaseAndOrderCodeAndSku(email, order.getCode(), item.getSku())) {
+            throw new BusinessException(HttpStatus.CONFLICT, "Sản phẩm này đã được đánh giá");
+        }
+        Review saved = reviews.save(Review.builder()
+                .productId(item.getProductId()).sku(item.getSku()).orderCode(order.getCode())
+                .customerName(order.getCustomerName()).email(email.toLowerCase())
+                .rating(request.rating()).title(request.title()).comment(request.comment())
+                .verifiedPurchase(true).approved(true).createdAt(Instant.now()).build());
+        return toAdminView(saved, item.getProductName());
+    }
+
+    public List<AdminReviewView> listAll() {
+        return reviews.findAllByOrderByCreatedAtDesc().stream()
+                .map(review -> {
+                    String productName = products.findById(review.getProductId())
+                            .map(Product::getName).orElse("Sản phẩm không còn kinh doanh");
+                    return toAdminView(review, productName);
+                })
+                .toList();
+    }
+
     private Product product(String slug) {
         return products.findBySlugAndActiveTrue(slug)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy sản phẩm"));
@@ -51,5 +91,12 @@ public class ReviewService {
     private ReviewView toView(Review review) {
         return new ReviewView(review.getId(), review.getCustomerName(), review.getRating(), review.getTitle(),
                 review.getComment(), review.isVerifiedPurchase(), review.getCreatedAt());
+    }
+
+    private AdminReviewView toAdminView(Review review, String productName) {
+        return new AdminReviewView(review.getId(), review.getProductId(), productName,
+                review.getSku(), review.getOrderCode(), review.getCustomerName(), review.getEmail(),
+                review.getRating(), review.getTitle(), review.getComment(),
+                review.isVerifiedPurchase(), review.isApproved(), review.getCreatedAt());
     }
 }

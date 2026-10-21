@@ -17,6 +17,8 @@ import org.springframework.data.mongodb.core.mapping.Document;
 public class Review {
     @Id private String id;
     @Indexed private String productId;
+    @Indexed private String sku;
+    @Indexed private String orderCode;
     private String customerName;
     private String email;
     private int rating;
