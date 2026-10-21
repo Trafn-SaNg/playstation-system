@@ -1,0 +1,138 @@
+package com.playstationsystem.store.service;
+
+import static com.playstationsystem.store.dto.ApiDtos.CreateOrderRequest;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import com.playstationsystem.store.exception.BusinessException;
+import com.playstationsystem.store.model.Order;
+import com.playstationsystem.store.model.Product;
+import com.playstationsystem.store.model.ProductVariant;
+import com.playstationsystem.store.repository.OrderRepository;
+import com.playstationsystem.store.repository.ProductVariantRepository;
+
+@Service
+public class OrderService {
+    private static final BigDecimal FREE_SHIPPING_THRESHOLD = new BigDecimal("2000000");
+    private static final BigDecimal SHIPPING_FEE = new BigDecimal("50000");
+    private static final DateTimeFormatter CODE_TIME = DateTimeFormatter.ofPattern("yyMMddHHmmss").withZone(ZoneOffset.UTC);
+    private final OrderRepository orders;
+    private final ProductVariantRepository variants;
+    private final ProductService productService;
+    private final InventoryService inventoryService;
+    private final CouponService couponService;
+    private final SerialService serialService;
+
+    public OrderService(OrderRepository orders, ProductVariantRepository variants,
+                        ProductService productService, InventoryService inventoryService,
+                        CouponService couponService, SerialService serialService) {
+        this.orders = orders;
+        this.variants = variants;
+        this.productService = productService;
+        this.inventoryService = inventoryService;
+        this.couponService = couponService;
+        this.serialService = serialService;
+    }
+
+    public Order create(CreateOrderRequest request) {
+        Instant now = Instant.now();
+        String code = "PS" + CODE_TIME.format(now)
+                + UUID.randomUUID().toString().substring(0, 4).toUpperCase(Locale.ROOT);
+        List<Order.OrderItem> orderItems = new ArrayList<>();
+        List<ReservedItem> reserved = new ArrayList<>();
+
+        try {
+            for (var line : request.items()) {
+                ProductVariant variant = variants.findById(line.variantId())
+                        .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Biến thể sản phẩm không tồn tại"));
+                Product product = productService.getEntity(variant.getProductId());
+                inventoryService.reserve(variant.getSku(), line.quantity(), code);
+                reserved.add(new ReservedItem(variant.getSku(), line.quantity()));
+                BigDecimal lineTotal = variant.getPrice().multiply(BigDecimal.valueOf(line.quantity()));
+                orderItems.add(Order.OrderItem.builder().productId(product.getId()).variantId(variant.getId())
+                        .sku(variant.getSku()).productName(product.getName()).variantName(variant.getName())
+                        .imageUrl(product.getImageUrl()).quantity(line.quantity()).unitPrice(variant.getPrice())
+                        .lineTotal(lineTotal).build());
+            }
+            BigDecimal subtotal = orderItems.stream().map(Order.OrderItem::getLineTotal)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal shipping = subtotal.compareTo(FREE_SHIPPING_THRESHOLD) >= 0 ? BigDecimal.ZERO : SHIPPING_FEE;
+            BigDecimal discount = BigDecimal.ZERO;
+            String couponCode = null;
+            if (request.couponCode() != null && !request.couponCode().isBlank()) {
+                var quote = couponService.validate(request.couponCode(), subtotal);
+                discount = quote.discount();
+                couponCode = quote.code();
+            }
+            Order saved = orders.save(Order.builder().code(code).customerName(request.customerName()).email(request.email())
+                    .phone(request.phone()).shippingAddress(request.shippingAddress()).items(orderItems)
+                    .subtotal(subtotal).shippingFee(shipping).discount(discount)
+                    .total(subtotal.add(shipping).subtract(discount).max(BigDecimal.ZERO))
+                    .couponCode(couponCode).customerNote(request.customerNote())
+                    .paymentMethod(request.paymentMethod()).status(Order.OrderStatus.PENDING)
+                    .createdAt(now).updatedAt(now).build());
+            couponService.markUsed(couponCode);
+            return saved;
+        } catch (RuntimeException exception) {
+            reserved.forEach(item -> inventoryService.release(item.sku(), item.quantity(), code));
+            throw exception;
+        }
+    }
+
+    public Order findByCode(String code) {
+        return orders.findByCode(code)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng"));
+    }
+
+    public List<Order> findAll() {
+        return orders.findAllByOrderByCreatedAtDesc();
+    }
+
+    public synchronized Order updateStatus(String id, Order.OrderStatus next) {
+        Order order = orders.findById(id)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng"));
+        validateTransition(order.getStatus(), next);
+        if (next == Order.OrderStatus.CANCELLED) {
+            order.getItems().forEach(item -> inventoryService.release(item.getSku(), item.getQuantity(), order.getCode()));
+        }
+        if (next == Order.OrderStatus.SHIPPING) {
+            order.getItems().forEach(item -> {
+                ProductVariant variant = variants.findBySku(item.getSku()).orElse(null);
+                if (variant != null && variant.isSerialTracked()) {
+                    item.setSerialNumbers(serialService.assign(item.getSku(), item.getQuantity(), order.getCode()));
+                }
+                inventoryService.ship(item.getSku(), item.getQuantity(), order.getCode());
+            });
+        }
+        order.setStatus(next);
+        order.setUpdatedAt(Instant.now());
+        return orders.save(order);
+    }
+
+    private void validateTransition(Order.OrderStatus current, Order.OrderStatus next) {
+        Map<Order.OrderStatus, EnumSet<Order.OrderStatus>> transitions = Map.of(
+                Order.OrderStatus.PENDING, EnumSet.of(Order.OrderStatus.CONFIRMED, Order.OrderStatus.CANCELLED),
+                Order.OrderStatus.CONFIRMED, EnumSet.of(Order.OrderStatus.PACKING, Order.OrderStatus.CANCELLED),
+                Order.OrderStatus.PACKING, EnumSet.of(Order.OrderStatus.SHIPPING, Order.OrderStatus.CANCELLED),
+                Order.OrderStatus.SHIPPING, EnumSet.of(Order.OrderStatus.DELIVERED),
+                Order.OrderStatus.DELIVERED, EnumSet.of(Order.OrderStatus.COMPLETED),
+                Order.OrderStatus.COMPLETED, EnumSet.noneOf(Order.OrderStatus.class),
+                Order.OrderStatus.CANCELLED, EnumSet.noneOf(Order.OrderStatus.class));
+        if (!transitions.getOrDefault(current, EnumSet.noneOf(Order.OrderStatus.class)).contains(next)) {
+            throw new BusinessException(HttpStatus.CONFLICT,
+                    "Không thể chuyển đơn từ " + current + " sang " + next);
+        }
+    }
+
+    private record ReservedItem(String sku, int quantity) {}
+}

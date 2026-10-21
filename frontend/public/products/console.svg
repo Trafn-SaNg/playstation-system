@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 520">
+  <defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#edf5ff"/><stop offset="1" stop-color="#dce9ff"/></linearGradient><linearGradient id="c" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#cbd9ec"/></linearGradient></defs>
+  <rect width="640" height="520" rx="48" fill="url(#b)"/><ellipse cx="320" cy="442" rx="176" ry="28" fill="#9eb5d4" opacity=".35"/>
+  <path d="M228 90c-22 74-30 247-6 332l92-18V107z" fill="url(#c)" stroke="#adc0d8" stroke-width="5"/><rect x="307" y="101" width="52" height="307" rx="18" fill="#07132f"/><path d="M352 107h86c25 93 21 224-3 307l-83-10z" fill="url(#c)" stroke="#adc0d8" stroke-width="5"/>
+  <path d="M316 151h34" stroke="#1d7cff" stroke-width="5" stroke-linecap="round"/><circle cx="332" cy="375" r="5" fill="#1d7cff"/>
+  <text x="320" y="478" text-anchor="middle" font-family="Arial,sans-serif" font-size="25" font-weight="700" fill="#0d2a57">PLAYSTATION CONSOLE</text>
+</svg>

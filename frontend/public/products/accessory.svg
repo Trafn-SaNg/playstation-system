@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 520">
+  <defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f4f8ff"/><stop offset="1" stop-color="#d9e7ff"/></linearGradient></defs>
+  <rect width="640" height="520" rx="48" fill="url(#b)"/><ellipse cx="320" cy="416" rx="190" ry="27" fill="#829fc8" opacity=".25"/>
+  <rect x="153" y="108" width="334" height="290" rx="42" fill="#fff" stroke="#a7bbd5" stroke-width="7"/><rect x="183" y="138" width="274" height="126" rx="24" fill="#07132f"/><path d="M214 318h212" stroke="#d2deed" stroke-width="18" stroke-linecap="round"/><path d="M238 352h164" stroke="#1671e8" stroke-width="12" stroke-linecap="round"/><circle cx="320" cy="200" r="34" fill="#1671e8"/><path d="M305 200h30m-15-15v30" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
+  <text x="320" y="466" text-anchor="middle" font-family="Arial,sans-serif" font-size="25" font-weight="700" fill="#0d2a57">PS5 ACCESSORY</text>
+</svg>

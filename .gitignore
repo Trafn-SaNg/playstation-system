@@ -1,0 +1,26 @@
+# IDE and operating-system files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+frontend/.env
+frontend/.env.*
+
+# Local runtime and downloaded tools
+.tools/
+.data/
+.logs/
+.run/
+
+# Build outputs and dependencies
+backend/target/
+frontend/node_modules/
+frontend/dist/
+frontend/.wrangler/
+

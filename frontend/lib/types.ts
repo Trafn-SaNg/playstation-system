@@ -1,0 +1,195 @@
+export type Variant = {
+  id: string;
+  sku: string;
+  name: string;
+  edition: string;
+  region: string;
+  storage?: string | null;
+  price: number;
+  compareAtPrice?: number | null;
+  available: number;
+  lowStockThreshold: number;
+  serialTracked: boolean;
+};
+
+export type Product = {
+  id: string;
+  slug: string;
+  name: string;
+  category: string;
+  description: string;
+  imageUrl: string;
+  featured: boolean;
+  averageRating: number;
+  reviewCount: number;
+  variants: Variant[];
+};
+
+export type CartItem = {
+  productId: string;
+  productName: string;
+  imageUrl: string;
+  variantId: string;
+  variantName: string;
+  sku: string;
+  price: number;
+  available: number;
+  quantity: number;
+};
+
+export type Order = {
+  id: string;
+  code: string;
+  customerName: string;
+  email: string;
+  phone: string;
+  shippingAddress: string;
+  items: Array<{
+    sku: string;
+    productName: string;
+    variantName: string;
+    imageUrl: string;
+    quantity: number;
+    unitPrice: number;
+    lineTotal: number;
+    serialNumbers?: string[];
+  }>;
+  subtotal: number;
+  shippingFee: number;
+  discount: number;
+  total: number;
+  couponCode?: string | null;
+  customerNote?: string | null;
+  paymentMethod: 'COD' | 'BANK_TRANSFER';
+  status: OrderStatus;
+  createdAt: string;
+};
+
+export type OrderStatus =
+  | 'PENDING'
+  | 'CONFIRMED'
+  | 'PACKING'
+  | 'SHIPPING'
+  | 'DELIVERED'
+  | 'COMPLETED'
+  | 'CANCELLED';
+
+export type InventoryItem = {
+  id: string;
+  sku: string;
+  variantName: string;
+  warehouseCode: string;
+  quantityOnHand: number;
+  quantityReserved: number;
+  quantityAvailable: number;
+  lowStockThreshold: number;
+  lowStock: boolean;
+  updatedAt: string;
+};
+
+export type Dashboard = {
+  totalProducts: number;
+  totalOrders: number;
+  pendingOrders: number;
+  lowStockItems: number;
+  completedRevenue: number;
+  ordersByStatus: Record<OrderStatus, number>;
+};
+
+export type Review = {
+  id: string;
+  customerName: string;
+  rating: number;
+  title: string;
+  comment: string;
+  verifiedPurchase: boolean;
+  createdAt: string;
+};
+
+export type CouponQuote = {
+  code: string;
+  description: string;
+  discount: number;
+  payable: number;
+};
+
+export type SerialNumber = {
+  id: string;
+  serialNumber: string;
+  sku: string;
+  warehouseCode: string;
+  status: 'AVAILABLE' | 'SOLD' | 'WARRANTY' | 'RETURNED';
+  orderCode?: string | null;
+  warrantyUntil?: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type Supplier = {
+  id: string;
+  code: string;
+  name: string;
+  contactName?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  active: boolean;
+};
+
+export type PurchaseOrder = {
+  id: string;
+  code: string;
+  supplierId: string;
+  supplierName: string;
+  items: Array<{ sku: string; quantity: number; receivedQuantity: number; unitCost: number; lineTotal: number }>;
+  totalCost: number;
+  status: 'ORDERED' | 'PARTIALLY_RECEIVED' | 'RECEIVED' | 'CANCELLED';
+  expectedAt?: string | null;
+  note?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CustomerProfile = {
+  id: string;
+  email: string;
+  fullName: string;
+  phone: string;
+  addresses: string[];
+  loyaltyPoints: number;
+  customerTier: 'MEMBER' | 'SILVER' | 'GOLD' | 'PLATINUM';
+  active: boolean;
+  createdAt: string;
+};
+
+export type WarrantyClaim = {
+  id: string;
+  code: string;
+  serialNumber: string;
+  orderCode: string;
+  customerName: string;
+  email: string;
+  phone: string;
+  issueDescription: string;
+  status: 'RECEIVED' | 'INSPECTING' | 'WAITING_PARTS' | 'REPAIRING' | 'READY_TO_RETURN' | 'COMPLETED' | 'REJECTED';
+  technicianNote?: string | null;
+  appointmentAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type SupportTicket = {
+  id: string;
+  code: string;
+  category: string;
+  subject: string;
+  message: string;
+  email: string;
+  phone: string;
+  priority: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
+  status: 'OPEN' | 'IN_PROGRESS' | 'WAITING_CUSTOMER' | 'RESOLVED' | 'CLOSED';
+  assignedTo?: string | null;
+  resolution?: string | null;
+  createdAt: string;
+  updatedAt: string;
+};

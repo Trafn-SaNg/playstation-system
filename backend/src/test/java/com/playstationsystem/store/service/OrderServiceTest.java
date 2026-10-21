@@ -1,0 +1,68 @@
+package com.playstationsystem.store.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import com.playstationsystem.store.dto.ApiDtos.CartLine;
+import com.playstationsystem.store.dto.ApiDtos.CreateOrderRequest;
+import com.playstationsystem.store.exception.BusinessException;
+import com.playstationsystem.store.model.Order;
+import com.playstationsystem.store.model.Product;
+import com.playstationsystem.store.model.ProductVariant;
+import com.playstationsystem.store.repository.OrderRepository;
+import com.playstationsystem.store.repository.ProductVariantRepository;
+
+@ExtendWith(MockitoExtension.class)
+class OrderServiceTest {
+    @Mock OrderRepository orders;
+    @Mock ProductVariantRepository variants;
+    @Mock ProductService productService;
+    @Mock InventoryService inventoryService;
+    @Mock CouponService couponService;
+    @Mock SerialService serialService;
+    private OrderService service;
+
+    @BeforeEach
+    void setup() {
+        service = new OrderService(orders, variants, productService, inventoryService, couponService, serialService);
+    }
+
+    @Test
+    void createUsesServerPriceAndReservesStock() {
+        Product product = Product.builder().id("p1").name("PS5 Slim").imageUrl("image").build();
+        ProductVariant variant = ProductVariant.builder().id("v1").productId("p1").sku("PS5-SLIM")
+                .name("Standard").price(new BigDecimal("13990000")).build();
+        when(variants.findById("v1")).thenReturn(Optional.of(variant));
+        when(productService.getEntity("p1")).thenReturn(product);
+        when(orders.save(org.mockito.ArgumentMatchers.any(Order.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        Order result = service.create(new CreateOrderRequest("Nguyen Van A", "a@example.com", "0901234567",
+                "Quan 3, TP HCM", List.of(new CartLine("v1", 1)), Order.PaymentMethod.COD, null, null));
+
+        assertThat(result.getSubtotal()).isEqualByComparingTo("13990000");
+        assertThat(result.getShippingFee()).isZero();
+        assertThat(result.getStatus()).isEqualTo(Order.OrderStatus.PENDING);
+        verify(inventoryService).reserve("PS5-SLIM", 1, result.getCode());
+    }
+
+    @Test
+    void rejectsInvalidStatusTransition() {
+        Order order = Order.builder().id("o1").code("PS01").status(Order.OrderStatus.PENDING).build();
+        when(orders.findById("o1")).thenReturn(Optional.of(order));
+
+        assertThatThrownBy(() -> service.updateStatus("o1", Order.OrderStatus.SHIPPING))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("Không thể chuyển đơn");
+    }
+}

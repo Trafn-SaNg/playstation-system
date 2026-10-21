@@ -1,0 +1,47 @@
+name: playstation-system
+
+services:
+  mongodb:
+    image: mongo:8.0
+    container_name: playstation-system-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+
+  backend:
+    build: ./backend
+    container_name: playstation-system-api
+    restart: unless-stopped
+    environment:
+      MONGODB_URI: mongodb://mongodb:27017/playstation_system
+      CORS_ORIGINS: http://localhost:3000
+      JWT_SECRET: ${JWT_SECRET:-change-this-secret-before-production-at-least-32-characters}
+      ADMIN_INVITE_CODE: ${ADMIN_INVITE_CODE:-PLAYSTATION-SYSTEM-ADMIN-2026}
+    ports:
+      - "8080:8080"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8080/api
+    container_name: playstation-system-web
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  mongodb_data:
+    name: playstation-system-mongodb-data

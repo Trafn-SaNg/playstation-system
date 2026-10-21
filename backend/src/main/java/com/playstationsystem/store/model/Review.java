@@ -1,0 +1,28 @@
+package com.playstationsystem.store.model;
+
+import java.time.Instant;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@Document("reviews")
+public class Review {
+    @Id private String id;
+    @Indexed private String productId;
+    private String customerName;
+    private String email;
+    private int rating;
+    private String title;
+    private String comment;
+    private boolean verifiedPurchase;
+    private boolean approved;
+    private Instant createdAt;
+}
