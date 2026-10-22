@@ -228,3 +228,28 @@ export type SupportTicket = {
   createdAt: string;
   updatedAt: string;
 };
+
+export type ChatMessage = {
+  id: string;
+  senderRole: 'CUSTOMER' | 'ADMIN';
+  senderName: string;
+  body: string;
+  createdAt: string;
+};
+
+export type ChatConversation = {
+  id: string;
+  customerEmail: string;
+  customerName: string;
+  productId?: string | null;
+  productName?: string | null;
+  productSlug?: string | null;
+  productImageUrl?: string | null;
+  status: 'OPEN' | 'CLOSED';
+  messages: ChatMessage[];
+  unreadForAdmin: number;
+  unreadForCustomer: number;
+  lastMessageAt: string;
+  createdAt: string;
+  updatedAt: string;
+};

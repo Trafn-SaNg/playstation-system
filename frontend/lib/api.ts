@@ -1,4 +1,4 @@
-import type { AdminAnalytics, AdminReview, Coupon, CouponQuote, CustomerProfile, Dashboard, InventoryItem, Order, OrderStatus, Product, PurchaseOrder, Review, SerialNumber, Supplier, SupportTicket, WarrantyClaim } from './types';
+import type { AdminAnalytics, AdminReview, ChatConversation, Coupon, CouponQuote, CustomerProfile, Dashboard, InventoryItem, Order, OrderStatus, Product, PurchaseOrder, Review, SerialNumber, Supplier, SupportTicket, WarrantyClaim } from './types';
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080/api';
 
@@ -49,6 +49,10 @@ export const api = {
   createCustomerReview: (token: string, orderId: string, payload: { sku: string; rating: number; title: string; comment: string }) => request<AdminReview>(`/customer/orders/${orderId}/reviews`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
   customerClaims: (token: string) => request<WarrantyClaim[]>('/customer/warranty-claims', { headers: { Authorization: `Bearer ${token}` } }),
   customerTickets: (token: string) => request<SupportTicket[]>('/customer/support-tickets', { headers: { Authorization: `Bearer ${token}` } }),
+  customerChats: (token: string) => request<ChatConversation[]>('/customer/chats', { headers: { Authorization: `Bearer ${token}` } }),
+  startCustomerChat: (token: string, payload: unknown) => request<ChatConversation>('/customer/chats', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
+  sendCustomerChatMessage: (token: string, id: string, message: string) => request<ChatConversation>(`/customer/chats/${id}/messages`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ message }) }),
+  readCustomerChat: (token: string, id: string) => request<ChatConversation>(`/customer/chats/${id}/read`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` } }),
   lookupWarranty: (serial: string) => request<SerialNumber>(`/warranty/${encodeURIComponent(serial)}`),
   createWarrantyClaim: (payload: unknown) => request<WarrantyClaim>('/warranty/claims', { method: 'POST', body: JSON.stringify(payload) }),
   createSupportTicket: (payload: unknown) => request<SupportTicket>('/support/tickets', { method: 'POST', body: JSON.stringify(payload) }),
@@ -77,4 +81,8 @@ export const api = {
   updateWarrantyClaim: (token: string, id: string, payload: unknown) => request<WarrantyClaim>(`/admin/customer-care/warranty-claims/${id}`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
   supportTickets: (token: string) => request<SupportTicket[]>('/admin/customer-care/support-tickets', { headers: { Authorization: `Bearer ${token}` } }),
   updateSupportTicket: (token: string, id: string, payload: unknown) => request<SupportTicket>(`/admin/customer-care/support-tickets/${id}`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
+  adminChats: (token: string) => request<ChatConversation[]>('/admin/chats', { headers: { Authorization: `Bearer ${token}` } }),
+  sendAdminChatMessage: (token: string, id: string, message: string) => request<ChatConversation>(`/admin/chats/${id}/messages`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ message }) }),
+  readAdminChat: (token: string, id: string) => request<ChatConversation>(`/admin/chats/${id}/read`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` } }),
+  updateChatStatus: (token: string, id: string, status: 'OPEN' | 'CLOSED') => request<ChatConversation>(`/admin/chats/${id}/status`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ status }) }),
 };

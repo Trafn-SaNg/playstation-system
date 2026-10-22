@@ -8,6 +8,7 @@ import {
   ChevronRight,
   GitCompareArrows,
   Heart,
+  MessageCircle,
   PackageCheck,
   ShieldCheck,
   ShoppingBag,
@@ -25,6 +26,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api } from '@/lib/api';
 import type { Product, Review } from '@/lib/types';
+import { openStoreChat } from '@/components/chat-widget';
 
 const money = new Intl.NumberFormat('vi-VN', {
   style: 'currency',
@@ -248,6 +250,21 @@ export function ProductDetailClient({
                   />
                 </Button>
               </div>
+              <Button
+                type="button"
+                variant="outline"
+                className="mt-3 h-11 w-full rounded-xl border-primary/30 text-primary hover:bg-blue-50"
+                onClick={() => openStoreChat({
+                  productId: product.id,
+                  productName: product.name,
+                  productSlug: product.slug,
+                  productImageUrl: product.imageUrl,
+                  variantName: variant.name,
+                  sku: variant.sku,
+                })}
+              >
+                <MessageCircle /> Chat với shop về sản phẩm này
+              </Button>
               {message && (
                 <p className="mt-3 text-sm font-medium text-emerald-600">
                   ✓ {message}

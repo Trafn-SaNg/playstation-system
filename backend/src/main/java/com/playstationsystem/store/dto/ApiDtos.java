@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.playstationsystem.store.model.Order;
+import com.playstationsystem.store.model.ChatConversation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Min;
@@ -97,6 +98,11 @@ public final class ApiDtos {
                                              @NotBlank String phone) {}
     public record SupportTicketStatusRequest(@NotNull com.playstationsystem.store.model.SupportTicket.TicketStatus status,
                                              String assignedTo, String resolution) {}
+
+    public record ChatStartRequest(String productId, String productName, String productSlug,
+                                   String productImageUrl, @NotBlank @Size(max = 2000) String message) {}
+    public record ChatMessageRequest(@NotBlank @Size(max = 2000) String message) {}
+    public record ChatStatusRequest(@NotNull ChatConversation.ConversationStatus status) {}
 
     public record ProductSaveRequest(
             @NotBlank String name, String slug, @NotBlank String category, String description,
