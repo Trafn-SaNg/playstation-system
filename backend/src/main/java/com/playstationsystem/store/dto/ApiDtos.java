@@ -53,6 +53,8 @@ public final class ApiDtos {
 
     public record CouponValidationRequest(@NotBlank String code, @NotNull BigDecimal subtotal) {}
     public record CouponValidationResponse(String code, String description, BigDecimal discount, BigDecimal payable) {}
+    public record CouponView(String code, String description, String discountType, BigDecimal value,
+                             BigDecimal minimumOrder, BigDecimal maximumDiscount, Instant endsAt) {}
 
     public record ReviewCreateRequest(
             @NotBlank String customerName, @Email @NotBlank String email,

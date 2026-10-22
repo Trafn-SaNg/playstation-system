@@ -138,6 +138,16 @@ export type CouponQuote = {
   payable: number;
 };
 
+export type Coupon = {
+  code: string;
+  description: string;
+  discountType: 'PERCENT' | 'FIXED';
+  value: number;
+  minimumOrder: number;
+  maximumDiscount?: number | null;
+  endsAt?: string | null;
+};
+
 export type SerialNumber = {
   id: string;
   serialNumber: string;

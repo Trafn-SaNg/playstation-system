@@ -1,10 +1,13 @@
 package com.playstationsystem.store.service;
 
 import static com.playstationsystem.store.dto.ApiDtos.CouponValidationResponse;
+import static com.playstationsystem.store.dto.ApiDtos.CouponView;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.util.Comparator;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import com.playstationsystem.store.exception.BusinessException;
@@ -43,6 +46,20 @@ public class CouponService {
         discount = discount.min(subtotal).max(BigDecimal.ZERO);
         return new CouponValidationResponse(coupon.getCode(), coupon.getDescription(), discount,
                 subtotal.subtract(discount));
+    }
+
+    public List<CouponView> available() {
+        Instant now = Instant.now();
+        return coupons.findAll().stream()
+                .filter(Coupon::isActive)
+                .filter(coupon -> coupon.getStartsAt() == null || !now.isBefore(coupon.getStartsAt()))
+                .filter(coupon -> coupon.getEndsAt() == null || !now.isAfter(coupon.getEndsAt()))
+                .filter(coupon -> coupon.getUsageLimit() <= 0 || coupon.getUsedCount() < coupon.getUsageLimit())
+                .sorted(Comparator.comparing(Coupon::getEndsAt, Comparator.nullsLast(Comparator.naturalOrder())))
+                .map(coupon -> new CouponView(coupon.getCode(), coupon.getDescription(),
+                        coupon.getDiscountType().name(), coupon.getValue(), coupon.getMinimumOrder(),
+                        coupon.getMaximumDiscount(), coupon.getEndsAt()))
+                .toList();
     }
 
     public synchronized void markUsed(String code) {

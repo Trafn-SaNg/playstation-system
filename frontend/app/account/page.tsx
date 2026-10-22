@@ -8,15 +8,21 @@ import {
   Boxes,
   CheckCircle2,
   CircleUserRound,
+  Clipboard,
   Clock3,
   Gamepad2,
+  Gift,
   Headphones,
+  LifeBuoy,
   Loader2,
   LogOut,
   MapPin,
   PackageCheck,
   RefreshCw,
+  Save,
+  Search,
   ShieldCheck,
+  ShoppingBag,
   Sparkles,
   Star,
   TicketCheck,
@@ -24,9 +30,11 @@ import {
   XCircle,
 } from 'lucide-react';
 import { StoreHeader } from '@/components/store-header';
+import { useCart } from '@/components/cart-provider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api } from '@/lib/api';
 import {
@@ -36,8 +44,10 @@ import {
 } from '@/lib/auth-session';
 import type {
   AdminReview,
+  Coupon,
   CustomerProfile,
   Order,
+  Product,
   SupportTicket,
   WarrantyClaim,
 } from '@/lib/types';
@@ -46,6 +56,10 @@ const money = new Intl.NumberFormat('vi-VN', {
   style: 'currency',
   currency: 'VND',
 });
+const formText = (form: FormData, key: string, fallback = '') => {
+  const value = form.get(key);
+  return typeof value === 'string' ? value : fallback;
+};
 const orderLabel: Record<string, string> = {
   PENDING: 'Chờ xác nhận',
   CONFIRMED: 'Chờ lấy hàng',
@@ -56,27 +70,32 @@ const orderLabel: Record<string, string> = {
   CANCELLED: 'Đã hủy',
 };
 
-type OrderStage = 'confirmation' | 'pickup' | 'shipping' | 'review';
+type OrderStage = 'all' | 'confirmation' | 'pickup' | 'shipping' | 'review' | 'cancelled';
 const orderStages: Array<{
   value: OrderStage;
   label: string;
   description: string;
   icon: typeof Clock3;
 }> = [
+  { value: 'all', label: 'Tất cả', description: 'Toàn bộ đơn mua', icon: Boxes },
   { value: 'confirmation', label: 'Chờ xác nhận', description: 'Có thể hủy đơn', icon: Clock3 },
   { value: 'pickup', label: 'Chờ lấy hàng', description: 'Đơn đã xác nhận', icon: PackageCheck },
   { value: 'shipping', label: 'Chờ giao hàng', description: 'Đang vận chuyển', icon: Truck },
   { value: 'review', label: 'Đánh giá', description: 'Sản phẩm đã nhận', icon: Star },
+  { value: 'cancelled', label: 'Đã hủy', description: 'Đơn không tiếp tục', icon: XCircle },
 ];
 const stageStatuses: Record<OrderStage, Order['status'][]> = {
+  all: ['PENDING', 'CONFIRMED', 'PACKING', 'SHIPPING', 'DELIVERED', 'COMPLETED', 'CANCELLED'],
   confirmation: ['PENDING'],
   pickup: ['CONFIRMED', 'PACKING'],
   shipping: ['SHIPPING'],
   review: ['DELIVERED', 'COMPLETED'],
+  cancelled: ['CANCELLED'],
 };
 
 export default function AccountPage() {
   const router = useRouter();
+  const cart = useCart();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -86,22 +105,30 @@ export default function AccountPage() {
   const [claims, setClaims] = useState<WarrantyClaim[]>([]);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [reviews, setReviews] = useState<AdminReview[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [sessionToken, setSessionToken] = useState('');
-  const [orderStage, setOrderStage] = useState<OrderStage>('confirmation');
+  const [orderStage, setOrderStage] = useState<OrderStage>('all');
+  const [orderSearch, setOrderSearch] = useState('');
+  const [success, setSuccess] = useState('');
 
   const load = async (accessToken: string) => {
-    const [user, orderData, claimData, ticketData, reviewData] = await Promise.all([
+    const [user, orderData, claimData, ticketData, reviewData, productData, couponData] = await Promise.all([
       api.customerProfile(accessToken),
       api.customerOrders(accessToken),
       api.customerClaims(accessToken),
       api.customerTickets(accessToken),
       api.customerReviews(accessToken),
+      api.products(),
+      api.coupons(),
     ]);
     setProfile(user);
     setOrders(orderData);
     setClaims(claimData);
     setTickets(ticketData);
     setReviews(reviewData);
+    setProducts(productData);
+    setCoupons(couponData);
   };
   useEffect(() => {
     const session = readAuthSession();
@@ -122,14 +149,18 @@ export default function AccountPage() {
         api.customerClaims(session.accessToken),
         api.customerTickets(session.accessToken),
         api.customerReviews(session.accessToken),
+        api.products(),
+        api.coupons(),
       ])
-        .then(([user, orderData, claimData, ticketData, reviewData]) => {
+        .then(([user, orderData, claimData, ticketData, reviewData, productData, couponData]) => {
           if (cancelled) return;
           setProfile(user);
           setOrders(orderData);
           setClaims(claimData);
           setTickets(ticketData);
           setReviews(reviewData);
+          setProducts(productData);
+          setCoupons(couponData);
         })
         .catch(() => clearAuthSession())
         .finally(() => {
@@ -196,6 +227,81 @@ export default function AccountPage() {
       setOrders((current) => current.map((item) => item.id === updated.id ? updated : item));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Không thể hủy đơn hàng');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const filteredOrders = orders.filter((order) => {
+    const matchesStage = stageStatuses[orderStage].includes(order.status);
+    const keyword = orderSearch.trim().toLowerCase();
+    const haystack = [order.code, order.customerName, ...order.items.map((item) => `${item.productName} ${item.sku}`)]
+      .join(' ').toLowerCase();
+    return matchesStage && (!keyword || haystack.includes(keyword));
+  });
+
+  const reorder = (order: Order) => {
+    let added = 0;
+    const unavailable: string[] = [];
+    order.items.forEach((item) => {
+      const product = products.find((candidate) => candidate.variants.some((variant) => variant.sku === item.sku));
+      const variant = product?.variants.find((candidate) => candidate.sku === item.sku);
+      if (!product || !variant || variant.available < 1) {
+        unavailable.push(item.productName);
+        return;
+      }
+      cart.addItemQuantity(product, variant, item.quantity);
+      added += Math.min(item.quantity, variant.available);
+    });
+    if (added) {
+      setSuccess(`Đã thêm ${added} sản phẩm vào giỏ${unavailable.length ? `. Hết hàng: ${unavailable.join(', ')}` : ''}.`);
+      router.push('/cart');
+    } else {
+      setError('Các sản phẩm trong đơn hiện đã hết hàng hoặc ngừng kinh doanh.');
+    }
+  };
+
+  const updateProfile = async (event: SyntheticEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!profile || !sessionToken) return;
+    setBusy(true);
+    setError('');
+    setSuccess('');
+    const form = new FormData(event.currentTarget);
+    const fullName = formText(form, 'fullName').trim();
+    const phone = formText(form, 'phone').trim();
+    const addresses = formText(form, 'addresses').split('\n').map((item) => item.trim()).filter(Boolean);
+    try {
+      setProfile(await api.updateCustomerProfile(sessionToken, { fullName, phone, addresses }));
+      setSuccess('Đã cập nhật hồ sơ và sổ địa chỉ.');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Không thể cập nhật hồ sơ');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const createSupportTicket = async (event: SyntheticEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!profile) return;
+    const formElement = event.currentTarget;
+    setBusy(true);
+    setError('');
+    setSuccess('');
+    const form = new FormData(formElement);
+    try {
+      const ticket = await api.createSupportTicket({
+        category: formText(form, 'category', 'ORDER'),
+        subject: formText(form, 'subject').trim(),
+        message: formText(form, 'message').trim(),
+        email: profile.email,
+        phone: profile.phone,
+      });
+      setTickets((current) => [ticket, ...current]);
+      setSuccess(`Đã tạo phiếu ${ticket.code}. Bộ phận CSKH sẽ tiếp nhận sớm.`);
+      formElement.reset();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Không thể tạo phiếu hỗ trợ');
     } finally {
       setBusy(false);
     }
@@ -349,6 +455,8 @@ export default function AccountPage() {
               setClaims([]);
               setTickets([]);
               setReviews([]);
+              setProducts([]);
+              setCoupons([]);
               setSessionToken('');
             }}
           >
@@ -381,15 +489,18 @@ export default function AccountPage() {
             note="Kết nối cùng CSKH"
           />
         </div>
+        {success && <p className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700"><CheckCircle2 className="mr-2 inline size-4" />{success}</p>}
+        {error && <p className="mt-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700"><XCircle className="mr-2 inline size-4" />{error}</p>}
         <Tabs defaultValue="orders" className="mt-7">
-          <TabsList className="h-10">
+          <TabsList className="h-10 max-w-full overflow-x-auto">
             <TabsTrigger value="orders">Đơn hàng</TabsTrigger>
+            <TabsTrigger value="vouchers">Ưu đãi</TabsTrigger>
             <TabsTrigger value="warranty">Bảo hành</TabsTrigger>
             <TabsTrigger value="support">Hỗ trợ</TabsTrigger>
             <TabsTrigger value="profile">Hồ sơ</TabsTrigger>
           </TabsList>
           <TabsContent value="orders" className="mt-5">
-            <div className="grid gap-3 md:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
               {orderStages.map(({ value, label, description, icon: Icon }) => {
                 const count = orders.filter((order) => stageStatuses[value].includes(order.status)).length;
                 return (
@@ -412,26 +523,25 @@ export default function AccountPage() {
               })}
             </div>
 
-            <div className="mt-5 flex items-center justify-between gap-3">
+            <div className="mt-5 flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h3 className="font-bold">{orderStages.find((stage) => stage.value === orderStage)?.label}</h3>
                 <p className="text-xs text-muted-foreground">Trạng thái được đồng bộ tự động với trung tâm quản trị.</p>
               </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => sessionToken && api.customerOrders(sessionToken).then(setOrders).catch((caught) => setError(caught instanceof Error ? caught.message : 'Không thể làm mới đơn hàng'))}
-              >
-                <RefreshCw /> Làm mới
-              </Button>
+              <div className="flex w-full gap-2 sm:w-auto">
+                <div className="relative min-w-0 flex-1 sm:w-72">
+                  <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
+                  <Input aria-label="Tìm đơn hàng" value={orderSearch} onChange={(event) => setOrderSearch(event.target.value)} className="pl-9" placeholder="Tìm mã đơn, sản phẩm, SKU..." />
+                </div>
+                <Button type="button" size="sm" variant="outline" onClick={() => sessionToken && api.customerOrders(sessionToken).then(setOrders).catch((caught) => setError(caught instanceof Error ? caught.message : 'Không thể làm mới đơn hàng'))}>
+                  <RefreshCw /> Làm mới
+                </Button>
+              </div>
             </div>
 
             <div className="mt-4 space-y-4">
-              {orders.filter((order) => stageStatuses[orderStage].includes(order.status)).length ? (
-                orders
-                  .filter((order) => stageStatuses[orderStage].includes(order.status))
-                  .map((order) => (
+              {filteredOrders.length ? (
+                filteredOrders.map((order) => (
                     <OrderCard
                       key={order.id}
                       order={order}
@@ -439,6 +549,7 @@ export default function AccountPage() {
                       busy={busy}
                       reviews={reviews}
                       onCancel={cancelOrder}
+                      onReorder={reorder}
                       onReviewSaved={(saved) => setReviews((current) => [saved, ...current.filter((review) => review.id !== saved.id)])}
                     />
                   ))
@@ -449,21 +560,28 @@ export default function AccountPage() {
                   action="Tiếp tục mua sắm"
                 />
               )}
-              {orders.some((order) => order.status === 'CANCELLED') && orderStage === 'confirmation' && (
-                <details className="rounded-2xl border bg-card p-5">
-                  <summary className="cursor-pointer text-sm font-semibold text-muted-foreground">
-                    Đơn đã hủy ({orders.filter((order) => order.status === 'CANCELLED').length})
-                  </summary>
-                  <div className="mt-4 space-y-2">
-                    {orders.filter((order) => order.status === 'CANCELLED').map((order) => (
-                      <div key={order.id} className="flex items-center justify-between rounded-xl bg-muted/60 p-3 text-sm">
-                        <span><strong>{order.code}</strong><span className="ml-2 text-muted-foreground">{new Date(order.createdAt).toLocaleDateString('vi-VN')}</span></span>
-                        <Badge className="bg-rose-100 text-rose-700">Đã hủy</Badge>
-                      </div>
-                    ))}
+            </div>
+          </TabsContent>
+          <TabsContent value="vouchers" className="mt-5">
+            <div className="mb-5 flex items-end justify-between gap-4">
+              <div><h3 className="font-bold">Kho ưu đãi của shop</h3><p className="mt-1 text-xs text-muted-foreground">Chọn mã phù hợp và nhập tại bước thanh toán.</p></div>
+              <Link href="/cart" className="text-sm font-semibold text-primary">Đến giỏ hàng</Link>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              {coupons.map((coupon) => (
+                <article key={coupon.code} className="relative overflow-hidden rounded-2xl border bg-card p-5 shadow-sm">
+                  <div className="absolute inset-y-0 left-0 w-1.5 bg-primary" />
+                  <div className="flex items-start justify-between gap-4">
+                    <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-primary"><Gift className="size-5" /></span>
+                    <div className="min-w-0 flex-1"><strong className="text-lg text-primary">{coupon.code}</strong><p className="mt-1 text-sm">{coupon.description}</p><p className="mt-2 text-xs text-muted-foreground">Đơn tối thiểu {money.format(coupon.minimumOrder)}{coupon.endsAt ? ` • HSD ${new Date(coupon.endsAt).toLocaleDateString('vi-VN')}` : ''}</p></div>
                   </div>
-                </details>
-              )}
+                  <div className="mt-4 flex justify-end gap-2">
+                    <Button type="button" size="sm" variant="outline" onClick={async () => { await navigator.clipboard.writeText(coupon.code); setSuccess(`Đã sao chép mã ${coupon.code}.`); }}><Clipboard /> Sao chép mã</Button>
+                    <Button type="button" size="sm" onClick={() => router.push('/catalog')}><ShoppingBag /> Mua sắm ngay</Button>
+                  </div>
+                </article>
+              ))}
+              {!coupons.length && <Empty text="Hiện chưa có mã ưu đãi khả dụng." href="/catalog" action="Khám phá sản phẩm" />}
             </div>
           </TabsContent>
           <TabsContent value="warranty" className="mt-5 space-y-3">
@@ -498,71 +616,39 @@ export default function AccountPage() {
               />
             )}
           </TabsContent>
-          <TabsContent value="support" className="mt-5 space-y-3">
-            {tickets.length ? (
-              tickets.map((ticket) => (
-                <article
-                  key={ticket.id}
-                  className="rounded-2xl border bg-card p-5"
-                >
-                  <div className="flex justify-between">
-                    <strong>{ticket.subject}</strong>
-                    <Badge variant="outline">{ticket.status}</Badge>
-                  </div>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {ticket.code} • {ticket.category}
-                  </p>
+          <TabsContent value="support" className="mt-5 grid gap-5 lg:grid-cols-[.8fr_1.2fr]">
+            <form onSubmit={createSupportTicket} className="h-fit rounded-2xl border bg-card p-6 shadow-sm">
+              <h3 className="flex items-center gap-2 font-bold"><LifeBuoy className="size-5 text-primary" /> Gửi yêu cầu mới</h3>
+              <p className="mt-1 text-xs text-muted-foreground">Hệ thống tự dùng email và số điện thoại trong hồ sơ.</p>
+              <select name="category" className="mt-5 h-10 w-full rounded-lg border bg-white px-3 text-sm"><option value="ORDER">Đơn hàng</option><option value="PAYMENT">Thanh toán</option><option value="WARRANTY">Bảo hành</option><option value="PRODUCT">Sản phẩm</option><option value="OTHER">Khác</option></select>
+              <Input required name="subject" className="mt-3" placeholder="Tiêu đề yêu cầu" />
+              <Textarea required name="message" rows={5} className="mt-3" placeholder="Mô tả chi tiết để shop hỗ trợ nhanh hơn..." />
+              <Button type="submit" disabled={busy} className="mt-4 w-full">{busy ? <><Loader2 className="animate-spin" /> Đang gửi...</> : 'Tạo phiếu hỗ trợ'}</Button>
+            </form>
+            <section className="space-y-3">
+              <div><h3 className="font-bold">Lịch sử hỗ trợ</h3><p className="mt-1 text-xs text-muted-foreground">Theo dõi phản hồi và kết quả xử lý từ shop.</p></div>
+              {tickets.length ? tickets.map((ticket) => (
+                <article key={ticket.id} className="rounded-2xl border bg-card p-5">
+                  <div className="flex justify-between gap-3"><div><strong>{ticket.subject}</strong><p className="mt-1 text-xs text-muted-foreground">{ticket.code} • {ticket.category} • {new Date(ticket.createdAt).toLocaleDateString('vi-VN')}</p></div><Badge variant="outline">{ticket.status}</Badge></div>
+                  <p className="mt-3 text-sm text-muted-foreground">{ticket.message}</p>
+                  {ticket.resolution && <p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700"><strong>Phản hồi:</strong> {ticket.resolution}</p>}
                 </article>
-              ))
-            ) : (
-              <Empty
-                text="Bạn chưa gửi phiếu hỗ trợ."
-                href="/support"
-                action="Liên hệ hỗ trợ"
-              />
-            )}
+              )) : <Empty text="Bạn chưa gửi phiếu hỗ trợ." href="/support" action="Mở trung tâm hỗ trợ" />}
+            </section>
           </TabsContent>
           <TabsContent
             value="profile"
             className="mt-5 grid gap-5 lg:grid-cols-2"
           >
-            <section className="rounded-2xl border bg-card p-6">
-              <h3 className="flex items-center gap-2 font-bold">
-                <CircleUserRound className="size-5 text-primary" /> Thông tin cá
-                nhân
-              </h3>
-              <dl className="mt-5 space-y-4 text-sm">
-                <div>
-                  <dt className="text-xs text-muted-foreground">Họ tên</dt>
-                  <dd className="font-semibold">{profile.fullName}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">Email</dt>
-                  <dd className="font-semibold">{profile.email}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">
-                    Số điện thoại
-                  </dt>
-                  <dd className="font-semibold">{profile.phone}</dd>
-                </div>
-              </dl>
-            </section>
-            <section className="rounded-2xl border bg-card p-6">
-              <h3 className="flex items-center gap-2 font-bold">
-                <MapPin className="size-5 text-primary" /> Địa chỉ đã lưu
-              </h3>
-              <div className="mt-4 space-y-3">
-                {profile.addresses.map((address) => (
-                  <p
-                    key={address}
-                    className="rounded-xl bg-muted/60 p-4 text-sm"
-                  >
-                    {address}
-                  </p>
-                ))}
-              </div>
-            </section>
+            <form onSubmit={updateProfile} className="rounded-2xl border bg-card p-6 shadow-sm">
+              <h3 className="flex items-center gap-2 font-bold"><CircleUserRound className="size-5 text-primary" /> Thông tin cá nhân</h3>
+              <label htmlFor="profile-full-name" className="mt-5 block text-xs font-semibold text-muted-foreground">Họ và tên</label><Input id="profile-full-name" required name="fullName" defaultValue={profile.fullName} className="mt-1" />
+              <label htmlFor="profile-email" className="mt-4 block text-xs font-semibold text-muted-foreground">Email</label><Input id="profile-email" disabled value={profile.email} className="mt-1" />
+              <label htmlFor="profile-phone" className="mt-4 block text-xs font-semibold text-muted-foreground">Số điện thoại</label><Input id="profile-phone" required name="phone" pattern="[0-9]{9,11}" defaultValue={profile.phone} className="mt-1" />
+              <label htmlFor="profile-addresses" className="mt-4 flex items-center gap-1 text-xs font-semibold text-muted-foreground"><MapPin className="size-3.5" /> Sổ địa chỉ — mỗi dòng một địa chỉ</label><Textarea id="profile-addresses" name="addresses" rows={5} defaultValue={profile.addresses.join('\n')} className="mt-1" placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành" />
+              <Button type="submit" disabled={busy} className="mt-5"><Save /> Lưu hồ sơ</Button>
+            </form>
+            <MembershipPanel profile={profile} />
           </TabsContent>
         </Tabs>
       </div>
@@ -576,6 +662,7 @@ function OrderCard({
   busy,
   reviews,
   onCancel,
+  onReorder,
   onReviewSaved,
 }: {
   order: Order;
@@ -583,6 +670,7 @@ function OrderCard({
   busy: boolean;
   reviews: AdminReview[];
   onCancel: (order: Order) => void;
+  onReorder: (order: Order) => void;
   onReviewSaved: (review: AdminReview) => void;
 }) {
   const reviewReady = order.status === 'DELIVERED' || order.status === 'COMPLETED';
@@ -613,6 +701,7 @@ function OrderCard({
           )}
         </div>
       </div>
+      <OrderProgress status={order.status} />
       <div className="divide-y">
         {order.items.map((item) => (
           <div key={`${order.id}-${item.sku}`} className="p-5">
@@ -635,7 +724,36 @@ function OrderCard({
           </div>
         ))}
       </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t bg-muted/20 px-5 py-4">
+        <div className="text-xs text-muted-foreground">
+          <span>{order.paymentMethod === 'COD' ? 'Thanh toán khi nhận hàng' : 'Chuyển khoản ngân hàng'}</span>
+          {order.couponCode && <span> • Voucher {order.couponCode} (-{money.format(order.discount)})</span>}
+          {order.customerNote && <p className="mt-1">Ghi chú: {order.customerNote}</p>}
+        </div>
+        <div className="flex gap-2">
+          <Link href="/support" className="inline-flex h-8 items-center gap-2 rounded-lg border bg-white px-3 text-xs font-medium hover:bg-muted"><LifeBuoy className="size-4" /> Cần hỗ trợ</Link>
+          {['DELIVERED', 'COMPLETED', 'CANCELLED'].includes(order.status) && <Button type="button" size="sm" onClick={() => onReorder(order)}><ShoppingBag /> Mua lại</Button>}
+        </div>
+      </div>
     </article>
+  );
+}
+
+function OrderProgress({ status }: { status: Order['status'] }) {
+  if (status === 'CANCELLED') return <div className="border-b bg-rose-50 px-5 py-3 text-xs font-medium text-rose-700"><XCircle className="mr-2 inline size-4" />Đơn hàng đã hủy và tồn kho đã được hoàn lại.</div>;
+  const steps: Array<{ label: string; statuses: Order['status'][] }> = [
+    { label: 'Đã đặt', statuses: ['PENDING', 'CONFIRMED', 'PACKING', 'SHIPPING', 'DELIVERED', 'COMPLETED'] },
+    { label: 'Đã xác nhận', statuses: ['CONFIRMED', 'PACKING', 'SHIPPING', 'DELIVERED', 'COMPLETED'] },
+    { label: 'Đang vận chuyển', statuses: ['SHIPPING', 'DELIVERED', 'COMPLETED'] },
+    { label: 'Đã nhận hàng', statuses: ['DELIVERED', 'COMPLETED'] },
+  ];
+  return (
+    <div className="grid grid-cols-4 border-b px-4 py-4 sm:px-8">
+      {steps.map((step, index) => {
+        const active = step.statuses.includes(status);
+        return <div key={step.label} className="relative text-center"><span className={`relative z-10 mx-auto grid size-7 place-items-center rounded-full border-2 text-[10px] font-bold ${active ? 'border-primary bg-primary text-white' : 'border-slate-200 bg-white text-muted-foreground'}`}>{active ? <CheckCircle2 className="size-3.5" /> : index + 1}</span>{index < steps.length - 1 && <i className={`absolute left-[55%] right-[-45%] top-3.5 h-0.5 ${steps[index + 1].statuses.includes(status) ? 'bg-primary' : 'bg-slate-200'}`} />}<span className={`mt-2 block text-[10px] sm:text-xs ${active ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>{step.label}</span></div>;
+      })}
+    </div>
   );
 }
 
@@ -722,6 +840,28 @@ function ReviewForm({
         {busy ? <><Loader2 className="animate-spin" /> Đang gửi...</> : <><Star /> Gửi đánh giá</>}
       </Button>
     </form>
+  );
+}
+
+function MembershipPanel({ profile }: { profile: CustomerProfile }) {
+  const levels = [
+    { name: 'MEMBER', points: 0 },
+    { name: 'SILVER', points: 1_000 },
+    { name: 'GOLD', points: 2_000 },
+    { name: 'PLATINUM', points: 5_000 },
+  ];
+  const currentIndex = Math.max(0, levels.findIndex((level) => level.name === profile.customerTier));
+  const next = levels[currentIndex + 1];
+  const currentMinimum = levels[currentIndex].points;
+  const progress = next ? Math.min(100, Math.max(0, (profile.loyaltyPoints - currentMinimum) / (next.points - currentMinimum) * 100)) : 100;
+  return (
+    <section className="overflow-hidden rounded-2xl bg-[#07132f] p-6 text-white shadow-sm">
+      <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.18em] text-blue-300">PlayStation Membership</p><h3 className="mt-2 text-2xl font-black">Hạng {profile.customerTier}</h3></div><span className="grid size-12 place-items-center rounded-2xl bg-white/10"><Award /></span></div>
+      <strong className="mt-8 block text-3xl">{profile.loyaltyPoints.toLocaleString('vi-VN')} điểm</strong>
+      <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-blue-400" style={{ width: `${progress}%` }} /></div>
+      <p className="mt-3 text-xs text-blue-100/70">{next ? `Còn ${Math.max(0, next.points - profile.loyaltyPoints).toLocaleString('vi-VN')} điểm để lên hạng ${next.name}.` : 'Bạn đang ở hạng thành viên cao nhất.'}</p>
+      <div className="mt-6 grid grid-cols-2 gap-3 text-xs"><div className="rounded-xl bg-white/5 p-3"><strong className="block text-sm">1 điểm / 10.000đ</strong><span className="text-blue-100/60">Tích điểm từ đơn hoàn tất</span></div><div className="rounded-xl bg-white/5 p-3"><strong className="block text-sm">Ưu đãi riêng</strong><span className="text-blue-100/60">Voucher theo hạng thành viên</span></div></div>
+    </section>
   );
 }
 

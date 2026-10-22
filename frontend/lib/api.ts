@@ -1,4 +1,4 @@
-import type { AdminAnalytics, AdminReview, CouponQuote, CustomerProfile, Dashboard, InventoryItem, Order, OrderStatus, Product, PurchaseOrder, Review, SerialNumber, Supplier, SupportTicket, WarrantyClaim } from './types';
+import type { AdminAnalytics, AdminReview, Coupon, CouponQuote, CustomerProfile, Dashboard, InventoryItem, Order, OrderStatus, Product, PurchaseOrder, Review, SerialNumber, Supplier, SupportTicket, WarrantyClaim } from './types';
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080/api';
 
@@ -37,6 +37,7 @@ export const api = {
   createOrder: (payload: unknown) => request<Order>('/orders', { method: 'POST', body: JSON.stringify(payload) }),
   order: (code: string) => request<Order>(`/orders/${encodeURIComponent(code)}`),
   validateCoupon: (code: string, subtotal: number) => request<CouponQuote>('/coupons/validate', { method: 'POST', body: JSON.stringify({ code, subtotal }) }),
+  coupons: () => request<Coupon[]>('/coupons'),
   login: (email: string, password: string) => request<{ accessToken: string; fullName: string; roles: string[] }>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
   register: (payload: { fullName: string; email: string; password: string; phone: string }) => request<{ accessToken: string; fullName: string; roles: string[] }>('/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
   registerAdmin: (payload: { fullName: string; email: string; password: string; inviteCode: string }) => request<{ accessToken: string; fullName: string; roles: string[] }>('/auth/register-admin', { method: 'POST', body: JSON.stringify(payload) }),

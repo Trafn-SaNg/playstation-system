@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,11 +31,11 @@ class CouponServiceTest {
                 .minimumOrder(new BigDecimal("2000000")).maximumDiscount(new BigDecimal("1000000"))
                 .startsAt(Instant.now().minusSeconds(60)).endsAt(Instant.now().plusSeconds(3600))
                 .usageLimit(100).active(true).build();
-        when(coupons.findByCodeIgnoreCase("PLAYSTATION10")).thenReturn(Optional.of(coupon));
     }
 
     @Test
     void capsPercentageDiscount() {
+        when(coupons.findByCodeIgnoreCase("PLAYSTATION10")).thenReturn(Optional.of(coupon));
         var quote = service.validate("PLAYSTATION10", new BigDecimal("20000000"));
         assertThat(quote.discount()).isEqualByComparingTo("1000000");
         assertThat(quote.payable()).isEqualByComparingTo("19000000");
@@ -42,7 +43,21 @@ class CouponServiceTest {
 
     @Test
     void rejectsOrderBelowMinimum() {
+        when(coupons.findByCodeIgnoreCase("PLAYSTATION10")).thenReturn(Optional.of(coupon));
         assertThatThrownBy(() -> service.validate("PLAYSTATION10", new BigDecimal("1500000")))
                 .isInstanceOf(BusinessException.class).hasMessageContaining("tối thiểu");
+    }
+
+    @Test
+    void listsOnlyCurrentlyAvailableCoupons() {
+        Coupon expired = Coupon.builder().code("EXPIRED").description("Hết hạn")
+                .discountType(Coupon.DiscountType.FIXED).value(new BigDecimal("100000"))
+                .minimumOrder(BigDecimal.ZERO).endsAt(Instant.now().minusSeconds(60)).active(true).build();
+        when(coupons.findAll()).thenReturn(List.of(coupon, expired));
+
+        var available = service.available();
+
+        assertThat(available).hasSize(1);
+        assertThat(available.getFirst().code()).isEqualTo("PLAYSTATION10");
     }
 }
