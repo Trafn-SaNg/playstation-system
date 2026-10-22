@@ -58,14 +58,17 @@ public final class ApiDtos {
             @NotBlank String customerName, @Email @NotBlank String email,
             @Min(1) @Max(5) int rating, @NotBlank String title, @NotBlank String comment) {}
     public record ReviewView(String id, String customerName, int rating, String title,
-                             String comment, boolean verifiedPurchase, Instant createdAt) {}
+                             String comment, boolean verifiedPurchase, Instant createdAt,
+                             String shopReply, Instant shopRepliedAt) {}
     public record CustomerOrderReviewRequest(
             @NotBlank String sku, @Min(1) @Max(5) int rating,
             @NotBlank String title, @NotBlank String comment) {}
     public record AdminReviewView(
             String id, String productId, String productName, String sku, String orderCode,
             String customerName, String email, int rating, String title, String comment,
-            boolean verifiedPurchase, boolean approved, Instant createdAt) {}
+            boolean verifiedPurchase, boolean approved, Instant createdAt,
+            String shopReply, Instant shopRepliedAt, String shopRepliedBy) {}
+    public record ReviewReplyRequest(@NotBlank @Size(max = 1000) String reply) {}
 
     public record OrderStatusRequest(@NotNull Order.OrderStatus status) {}
     public record InventoryAdjustmentRequest(@NotBlank String sku, @NotBlank String warehouseCode, int quantityChange, String note) {}
@@ -111,6 +114,14 @@ public final class ApiDtos {
     public record DashboardView(
             long totalProducts, long totalOrders, long pendingOrders, long lowStockItems,
             BigDecimal completedRevenue, Map<String, Long> ordersByStatus) {}
+    public record RevenuePoint(String date, BigDecimal revenue, long orders) {}
+    public record CategoryMetric(String category, int units, BigDecimal revenue) {}
+    public record SkuMetric(String sku, String productName, int units, BigDecimal revenue) {}
+    public record AnalyticsView(
+            int days, BigDecimal revenue, long orders, int soldUnits, BigDecimal averageOrderValue,
+            double cancellationRate, List<RevenuePoint> revenueByDay,
+            List<CategoryMetric> categories, List<SkuMetric> topSkus,
+            Map<String, Long> ordersByStatus) {}
 
     public record ErrorResponse(Instant timestamp, int status, String error, String message, Map<String, String> fieldErrors) {}
 }

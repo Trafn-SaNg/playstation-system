@@ -2,15 +2,14 @@
 
 import { type SyntheticEvent, useEffect, useState } from 'react';
 import Link from '@/components/app-link';
-import { Bar, BarChart, CartesianGrid, XAxis } from 'recharts';
+import { CartesianGrid, Line, LineChart, Pie, PieChart, XAxis, YAxis } from 'recharts';
 import {
   AlertTriangle,
   ArrowLeft,
   Barcode,
-  BarChart3,
   Boxes,
   Building2,
-  CheckCircle2,
+  CircleDollarSign,
   ClipboardList,
   Gamepad2,
   Headphones,
@@ -18,11 +17,13 @@ import {
   Loader2,
   LogOut,
   MessageSquareText,
+  Pencil,
   PackageCheck,
   PackagePlus,
   ShieldCheck,
   ShoppingCart,
   Star,
+  Trash2,
   TrendingUp,
   Users,
 } from 'lucide-react';
@@ -45,6 +46,7 @@ import {
 } from '@/lib/demo-data';
 import type {
   AdminReview,
+  AdminAnalytics,
   CustomerProfile,
   Dashboard,
   InventoryItem,
@@ -98,15 +100,22 @@ const statusLabel: Record<OrderStatus, string> = {
   COMPLETED: 'Đánh giá',
   CANCELLED: 'Đã hủy',
 };
-const nextStatus: Partial<Record<OrderStatus, OrderStatus>> = {
-  PENDING: 'CONFIRMED',
-  CONFIRMED: 'SHIPPING',
-  PACKING: 'SHIPPING',
-  SHIPPING: 'DELIVERED',
-};
 const chartConfig = {
   orders: { label: 'Đơn hàng', color: '#1769e0' },
+  revenue: { label: 'Doanh số', color: '#1769e0' },
 } satisfies ChartConfig;
+const emptyAnalytics: AdminAnalytics = {
+  days: 30,
+  revenue: 0,
+  orders: 0,
+  soldUnits: 0,
+  averageOrderValue: 0,
+  cancellationRate: 0,
+  revenueByDay: [],
+  categories: [],
+  topSkus: [],
+  ordersByStatus: { PENDING: 0, CONFIRMED: 0, PACKING: 0, SHIPPING: 0, DELIVERED: 0, COMPLETED: 0, CANCELLED: 0 },
+};
 const formText = (form: FormData, key: string) => {
   const value = form.get(key);
   return typeof value === 'string' ? value : '';
@@ -130,6 +139,8 @@ export default function AdminPage() {
   const [supportTickets, setSupportTickets] =
     useState<SupportTicket[]>(demoSupportTickets);
   const [reviews, setReviews] = useState<AdminReview[]>([]);
+  const [analytics, setAnalytics] = useState<AdminAnalytics>(emptyAnalytics);
+  const [analyticsDays, setAnalyticsDays] = useState<1 | 7 | 30 | 60>(30);
   const [demoMode, setDemoMode] = useState(false);
   const [error, setError] = useState('');
   const [restoring, setRestoring] = useState(true);
@@ -147,6 +158,7 @@ export default function AdminPage() {
       claimData,
       ticketData,
       reviewData,
+      analyticsData,
     ] = await Promise.all([
       api.dashboard(accessToken),
       api.inventory(accessToken),
@@ -159,6 +171,7 @@ export default function AdminPage() {
       api.warrantyClaims(accessToken),
       api.supportTickets(accessToken),
       api.adminReviews(accessToken),
+      api.analytics(accessToken, 30),
     ]);
     setDashboard(dashboardData);
     setInventory(inventoryData);
@@ -171,6 +184,7 @@ export default function AdminPage() {
     setWarrantyClaims(claimData);
     setSupportTickets(ticketData);
     setReviews(reviewData);
+    setAnalytics(analyticsData);
   };
 
   useEffect(() => {
@@ -207,9 +221,8 @@ export default function AdminPage() {
     };
   }, []);
 
-  const advanceOrder = async (order: Order) => {
-    const next = nextStatus[order.status];
-    if (!next) return;
+  const changeOrderStatus = async (order: Order, next: OrderStatus) => {
+    if (next === 'CANCELLED' && !window.confirm(`Hủy đơn ${order.code}?`)) return;
     if (demoMode) {
       setOrders((current) =>
         current.map((item) =>
@@ -223,6 +236,12 @@ export default function AdminPage() {
       setOrders((current) =>
         current.map((item) => (item.id === updated.id ? updated : item)),
       );
+      const [nextDashboard, nextAnalytics] = await Promise.all([
+        api.dashboard(token),
+        api.analytics(token, analyticsDays),
+      ]);
+      setDashboard(nextDashboard);
+      setAnalytics(nextAnalytics);
     } catch (caught) {
       setError(
         caught instanceof Error ? caught.message : 'Không thể cập nhật đơn',
@@ -261,67 +280,53 @@ export default function AdminPage() {
     }
   };
 
-  const createProduct = async (event: SyntheticEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const sku = formText(form, 'sku');
-    const name = formText(form, 'name');
-    const price = Number(formText(form, 'price'));
-    const payload = {
-      name,
-      category: form.get('category'),
-      description: form.get('description'),
-      imageUrl: form.get('imageUrl'),
-      featured: false,
-      active: true,
-      variants: [
-        {
-          sku,
-          name: form.get('variantName'),
-          edition: 'Standard',
-          region: 'Asia',
-          storage: null,
-          price,
-          compareAtPrice: null,
-          openingStock: Number(form.get('stock')),
-          lowStockThreshold: 5,
-          serialTracked: form.get('serialTracked') === 'on',
-        },
-      ],
-    };
+  const saveProduct = async (id: string | null, payload: unknown) => {
     try {
-      const created = demoMode
-        ? ({
-            id: `demo-${Date.now()}`,
-            slug: name.toLowerCase().replaceAll(' ', '-'),
-            name,
-            category: formText(form, 'category'),
-            description: formText(form, 'description'),
-            imageUrl: formText(form, 'imageUrl'),
-            featured: false,
-            averageRating: 0,
-            reviewCount: 0,
-            variants: [
-              {
-                id: `variant-${Date.now()}`,
-                sku,
-                name: formText(form, 'variantName'),
-                edition: 'Standard',
-                region: 'Asia',
-                price,
-                available: Number(formText(form, 'stock')),
-                lowStockThreshold: 5,
-                serialTracked: form.get('serialTracked') === 'on',
-              },
-            ],
-          } satisfies Product)
-        : await api.createProduct(token, payload);
-      setProducts((current) => [created, ...current]);
-      event.currentTarget.reset();
+      if (demoMode) throw new Error('Không thể lưu sản phẩm khi dùng dữ liệu xem trước');
+      const saved = id ? await api.updateProduct(token, id, payload) : await api.createProduct(token, payload);
+      setProducts((current) => id
+        ? current.map((product) => product.id === saved.id ? saved : product)
+        : [saved, ...current]);
+      const [nextDashboard, nextInventory] = await Promise.all([
+        api.dashboard(token),
+        api.inventory(token),
+      ]);
+      setDashboard(nextDashboard);
+      setInventory(nextInventory);
+      return true;
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : 'Không thể tạo sản phẩm',
+        caught instanceof Error ? caught.message : 'Không thể lưu sản phẩm',
       );
+      return false;
+    }
+  };
+
+  const archiveProduct = async (product: Product) => {
+    if (!window.confirm(`Ẩn sản phẩm “${product.name}” khỏi cửa hàng?`)) return;
+    try {
+      await api.archiveProduct(token, product.id);
+      setProducts((current) => current.filter((item) => item.id !== product.id));
+      setDashboard(await api.dashboard(token));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Không thể xóa sản phẩm');
+    }
+  };
+
+  const updateAnalyticsRange = async (days: 1 | 7 | 30 | 60) => {
+    setAnalyticsDays(days);
+    try { setAnalytics(await api.analytics(token, days)); }
+    catch (caught) { setError(caught instanceof Error ? caught.message : 'Không thể tải thống kê'); }
+  };
+
+  const replyReview = async (review: AdminReview, reply: string) => {
+    try {
+      const updated = await api.replyReview(token, review.id, reply);
+      setReviews((current) => current.map((item) => item.id === updated.id ? updated : item));
+      return true;
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Không thể trả lời đánh giá');
+      return false;
     }
   };
 
@@ -697,13 +702,16 @@ export default function AdminPage() {
               dashboard={dashboard}
               orders={orders}
               inventory={inventory}
+              analytics={analytics}
+              days={analyticsDays}
+              onDaysChange={updateAnalyticsRange}
             />
           )}
           {page === 'orders' && (
-            <OrdersPanel orders={orders} onAdvance={advanceOrder} />
+            <OrdersPanel orders={orders} onStatusChange={changeOrderStatus} />
           )}
           {page === 'products' && (
-            <ProductsPanel products={products} onCreate={createProduct} />
+            <ProductsPanel products={products} onSave={saveProduct} onArchive={archiveProduct} />
           )}
           {page === 'inventory' && (
             <InventoryPanel inventory={inventory} onAddStock={addStock} />
@@ -724,7 +732,7 @@ export default function AdminPage() {
               onCreate={createPurchase}
             />
           )}
-          {page === 'reviews' && <ReviewsPanel reviews={reviews} />}
+          {page === 'reviews' && <ReviewsPanel reviews={reviews} onReply={replyReview} />}
           {page === 'customer-care' && (
             <CustomerCarePanel
               customers={customers}
@@ -766,20 +774,29 @@ function DashboardPanel({
   dashboard,
   orders,
   inventory,
+  analytics,
+  days,
+  onDaysChange,
 }: {
   dashboard: Dashboard;
   orders: Order[];
   inventory: InventoryItem[];
+  analytics: AdminAnalytics;
+  days: 1 | 7 | 30 | 60;
+  onDaysChange: (days: 1 | 7 | 30 | 60) => void;
 }) {
-  const chartData = Object.entries(dashboard.ordersByStatus).map(
-    ([status, value]) => ({
-      status: statusLabel[status as OrderStatus],
-      orders: value,
-    }),
-  );
+  const pieColors = ['#1769e0', '#3b82f6', '#60a5fa', '#93c5fd', '#0f3d91', '#7c3aed'];
+  const lineData = analytics.revenueByDay.map((point) => ({
+    ...point,
+    label: new Date(`${point.date}T00:00:00`).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }),
+  }));
+  const pieData = analytics.categories.map((item, index) => ({
+    ...item,
+    fill: pieColors[index % pieColors.length],
+  }));
   return (
     <>
-      <div className="flex items-end justify-between">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm text-muted-foreground">
             Cập nhật tổng quan hoạt động
@@ -788,107 +805,127 @@ function DashboardPanel({
             Bảng điều khiển
           </h2>
         </div>
-        <Badge className="hidden bg-emerald-100 text-emerald-700 sm:flex">
-          <CheckCircle2 /> Hệ thống ổn định
-        </Badge>
+        <div className="flex rounded-xl border bg-white p-1 shadow-sm">
+          {([1, 7, 30, 60] as const).map((value) => (
+            <button key={value} type="button" onClick={() => onDaysChange(value)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${days === value ? 'bg-primary text-white' : 'text-muted-foreground hover:bg-muted'}`}>
+              {value === 1 ? 'Hôm nay' : `${value} ngày`}
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
         <Metric
-          icon={TrendingUp}
-          label="Doanh thu hoàn tất"
-          value={money.format(dashboard.completedRevenue)}
-          note="Doanh thu thực thu"
+          icon={CircleDollarSign}
+          label="Doanh số"
+          value={money.format(analytics.revenue)}
+          note={`${days === 1 ? 'Hôm nay' : `${days} ngày gần nhất`}`}
         />
         <Metric
           icon={ShoppingCart}
-          label="Tổng đơn hàng"
-          value={String(dashboard.totalOrders)}
-          note={`${dashboard.pendingOrders} đơn chờ xác nhận`}
+          label="Đơn trong kỳ"
+          value={String(analytics.orders)}
+          note={`${dashboard.pendingOrders} đơn đang chờ xác nhận`}
+        />
+        <Metric
+          icon={PackageCheck}
+          label="Sản phẩm bán ra"
+          value={String(analytics.soldUnits)}
+          note="Tổng số lượng theo SKU"
+        />
+        <Metric
+          icon={TrendingUp}
+          label="Giá trị đơn TB"
+          value={money.format(analytics.averageOrderValue)}
+          note="Trên đơn đã giao"
         />
         <Metric
           icon={Gamepad2}
-          label="Sản phẩm"
+          label="Sản phẩm đang bán"
           value={String(dashboard.totalProducts)}
-          note="Đang kinh doanh"
+          note={`${analytics.topSkus.length} SKU có doanh số`}
         />
         <Metric
           icon={AlertTriangle}
-          label="Cảnh báo kho"
-          value={String(dashboard.lowStockItems)}
-          note="SKU cần nhập thêm"
-          danger={dashboard.lowStockItems > 0}
+          label="Tỷ lệ hủy"
+          value={`${analytics.cancellationRate.toFixed(1)}%`}
+          note={`${dashboard.lowStockItems} SKU sắp hết hàng`}
+          danger={analytics.cancellationRate > 10 || dashboard.lowStockItems > 0}
         />
       </div>
-      <div className="mt-6 grid gap-6 xl:grid-cols-[1.3fr_.7fr]">
+      <div className="mt-6 grid gap-6 xl:grid-cols-[1.35fr_.65fr]">
         <section className="rounded-3xl border bg-white p-6 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="font-bold">Đơn hàng theo trạng thái</h3>
+              <h3 className="font-bold">Doanh số theo thời gian</h3>
               <p className="mt-1 text-xs text-muted-foreground">
-                Phân bố khối lượng xử lý hiện tại
+                Đơn đã giao và hoàn tất trong {days} ngày
               </p>
             </div>
-            <BarChart3 className="size-5 text-primary" />
+            <TrendingUp className="size-5 text-primary" />
           </div>
           <ChartContainer
             config={chartConfig}
             className="mt-5 h-[270px] w-full"
           >
-            <BarChart data={chartData} accessibilityLayer>
+            <LineChart data={lineData} accessibilityLayer>
               <CartesianGrid vertical={false} />
               <XAxis
-                dataKey="status"
+                dataKey="label"
                 tickLine={false}
                 axisLine={false}
-                tickFormatter={(value) => String(value).split(' ')[0]}
               />
-              <ChartTooltip content={<ChartTooltipContent hideLabel />} />
-              <Bar
-                dataKey="orders"
-                fill="var(--color-orders)"
-                radius={[7, 7, 0, 0]}
-              />
-            </BarChart>
+              <YAxis tickLine={false} axisLine={false} width={46} tickFormatter={(value) => `${Math.round(Number(value) / 1_000_000)}tr`} />
+              <ChartTooltip content={<ChartTooltipContent />} />
+              <Line type="monotone" dataKey="revenue" stroke="var(--color-revenue)" strokeWidth={3} dot={{ r: 3 }} activeDot={{ r: 5 }} />
+            </LineChart>
           </ChartContainer>
         </section>
         <section className="rounded-3xl border bg-white p-6 shadow-sm">
-          <h3 className="font-bold">Tồn kho cần chú ý</h3>
+          <h3 className="font-bold">Cơ cấu doanh số</h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            SKU chạm ngưỡng tối thiểu
+            Theo danh mục sản phẩm
           </p>
-          <div className="mt-5 space-y-3">
-            {inventory.filter((item) => item.lowStock).length ? (
-              inventory
-                .filter((item) => item.lowStock)
-                .slice(0, 5)
-                .map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex items-center justify-between rounded-xl bg-amber-50 p-3"
-                  >
-                    <div>
-                      <p className="text-xs font-bold">{item.sku}</p>
-                      <p className="mt-1 text-[11px] text-amber-700">
-                        Kho {item.warehouseCode}
-                      </p>
-                    </div>
-                    <Badge className="bg-amber-100 text-amber-700">
-                      Còn {item.quantityAvailable}
-                    </Badge>
-                  </div>
-                ))
-            ) : (
-              <div className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-700">
-                Tất cả SKU đang ở mức an toàn.
-              </div>
-            )}
-          </div>
+          {analytics.categories.length ? <>
+            <ChartContainer config={chartConfig} className="mx-auto mt-2 h-[190px] w-full">
+              <PieChart><ChartTooltip content={<ChartTooltipContent hideLabel />} /><Pie data={pieData} dataKey="revenue" nameKey="category" innerRadius={46} outerRadius={78} paddingAngle={3} /></PieChart>
+            </ChartContainer>
+            <div className="space-y-2">
+              {analytics.categories.slice(0, 5).map((item, index) => (
+                <div key={item.category} className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-2"><i className="size-2.5 rounded-full" style={{ backgroundColor: pieColors[index % pieColors.length] }} />{item.category}</span>
+                  <strong>{item.units} SP</strong>
+                </div>
+              ))}
+            </div>
+          </> : <div className="mt-6 rounded-xl bg-muted p-6 text-center text-sm text-muted-foreground">Chưa có doanh số trong kỳ.</div>}
         </section>
       </div>
-      <section className="mt-6 rounded-3xl border bg-white p-6 shadow-sm">
-        <h3 className="font-bold">Đơn hàng mới nhất</h3>
-        <OrderTable orders={orders.slice(0, 5)} />
-      </section>
+      <div className="mt-6 grid gap-6 xl:grid-cols-2">
+        <section className="rounded-3xl border bg-white p-6 shadow-sm">
+          <h3 className="font-bold">SKU bán chạy nhất</h3>
+          <p className="mt-1 text-xs text-muted-foreground">Xếp theo số lượng sản phẩm đã giao</p>
+          <div className="mt-4 space-y-3">
+            {analytics.topSkus.length ? analytics.topSkus.slice(0, 6).map((item, index) => (
+              <div key={item.sku} className="grid grid-cols-[32px_1fr_auto] items-center gap-3 rounded-xl border p-3">
+                <span className="grid size-8 place-items-center rounded-lg bg-blue-50 text-xs font-black text-primary">#{index + 1}</span>
+                <div><strong className="block text-sm">{item.productName}</strong><span className="text-xs text-muted-foreground">{item.sku}</span></div>
+                <div className="text-right"><strong className="block text-sm">{item.units} SP</strong><span className="text-xs text-primary">{money.format(item.revenue)}</span></div>
+              </div>
+            )) : <p className="rounded-xl bg-muted p-5 text-center text-sm text-muted-foreground">Chưa có SKU phát sinh doanh số.</p>}
+          </div>
+        </section>
+        <section className="rounded-3xl border bg-white p-6 shadow-sm">
+          <h3 className="font-bold">Vận hành cần chú ý</h3>
+          <p className="mt-1 text-xs text-muted-foreground">Đơn mới và cảnh báo tồn kho</p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div className="rounded-2xl bg-amber-50 p-4"><span className="text-xs text-amber-700">Chờ xác nhận</span><strong className="mt-2 block text-3xl">{dashboard.pendingOrders}</strong></div>
+            <div className="rounded-2xl bg-rose-50 p-4"><span className="text-xs text-rose-700">SKU sắp hết</span><strong className="mt-2 block text-3xl">{inventory.filter((item) => item.lowStock).length}</strong></div>
+          </div>
+          <h4 className="mt-5 text-sm font-semibold">Đơn mới nhất</h4>
+          <div className="mt-2 space-y-2">{orders.slice(0, 4).map((order) => <div key={order.id} className="flex items-center justify-between rounded-xl border p-3 text-xs"><span><strong>{order.code}</strong><span className="ml-2 text-muted-foreground">{order.items.reduce((sum, item) => sum + item.quantity, 0)} SP</span></span><StatusBadge status={order.status} /></div>)}</div>
+        </section>
+      </div>
     </>
   );
 }
@@ -922,89 +959,69 @@ function Metric({
 
 function OrdersPanel({
   orders,
-  onAdvance,
+  onStatusChange,
 }: {
   orders: Order[];
-  onAdvance: (order: Order) => void;
+  onStatusChange: (order: Order, status: OrderStatus) => void;
 }) {
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState<'ALL' | OrderStatus>('ALL');
+  const filtered = orders.filter((order) => {
+    const keyword = query.trim().toLowerCase();
+    const matchesQuery = !keyword || [order.code, order.customerName, order.phone, order.email, ...order.items.map((item) => `${item.productName} ${item.sku}`)]
+      .join(' ').toLowerCase().includes(keyword);
+    return matchesQuery && (status === 'ALL' || order.status === status);
+  });
+  const actions = (order: Order): Array<{ label: string; status: OrderStatus; danger?: boolean }> => {
+    if (order.status === 'PENDING') return [{ label: 'Xác nhận đơn', status: 'CONFIRMED' }, { label: 'Hủy đơn', status: 'CANCELLED', danger: true }];
+    if (order.status === 'CONFIRMED' || order.status === 'PACKING') return [{ label: 'Bàn giao vận chuyển', status: 'SHIPPING' }, { label: 'Hủy đơn', status: 'CANCELLED', danger: true }];
+    if (order.status === 'SHIPPING') return [{ label: 'Xác nhận đã giao', status: 'DELIVERED' }];
+    if (order.status === 'DELIVERED') return [{ label: 'Hoàn tất đơn', status: 'COMPLETED' }];
+    return [];
+  };
   return (
     <section>
-      <p className="text-sm text-muted-foreground">
-        Tiếp nhận và điều phối đơn hàng
-      </p>
-      <h2 className="mt-1 text-3xl font-black tracking-tight">
-        Quản lý đơn hàng
-      </h2>
-      <div className="mt-7 rounded-3xl border bg-white p-6 shadow-sm">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Mã đơn</TableHead>
-              <TableHead>Khách hàng</TableHead>
-              <TableHead>Thời gian</TableHead>
-              <TableHead>Tổng tiền</TableHead>
-              <TableHead>Trạng thái</TableHead>
-              <TableHead className="text-right">Thao tác</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {orders.map((order) => (
-              <TableRow key={order.id}>
-                <TableCell className="font-semibold">{order.code}</TableCell>
-                <TableCell>
-                  <span className="block font-medium">
-                    {order.customerName}
-                  </span>
-                  <small className="text-muted-foreground">{order.phone}</small>
-                </TableCell>
-                <TableCell>
-                  {new Date(order.createdAt).toLocaleDateString('vi-VN')}
-                </TableCell>
-                <TableCell className="font-semibold">
-                  {money.format(order.total)}
-                </TableCell>
-                <TableCell>
-                  <StatusBadge status={order.status} />
-                </TableCell>
-                <TableCell className="text-right">
-                  {nextStatus[order.status] && (
-                    <Button size="sm" onClick={() => onAdvance(order)}>
-                      {statusLabel[nextStatus[order.status]!]}
-                    </Button>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+      <p className="text-sm text-muted-foreground">Tiếp nhận, xem chi tiết và điều phối đơn hàng</p>
+      <h2 className="mt-1 text-3xl font-black tracking-tight">Quản lý đơn hàng</h2>
+      <div className="mt-6 grid gap-3 rounded-2xl border bg-white p-4 shadow-sm md:grid-cols-[1fr_230px]">
+        <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm mã đơn, khách hàng, SKU hoặc sản phẩm..." />
+        <select value={status} onChange={(event) => setStatus(event.target.value as 'ALL' | OrderStatus)} className="h-10 rounded-lg border bg-white px-3 text-sm">
+          <option value="ALL">Tất cả trạng thái ({orders.length})</option>
+          {Object.entries(statusLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </div>
+      <div className="mt-5 space-y-4">
+        {filtered.map((order) => (
+          <article key={order.id} className="overflow-hidden rounded-3xl border bg-white shadow-sm">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b bg-muted/25 p-5">
+              <div><div className="flex flex-wrap items-center gap-2"><strong>{order.code}</strong><StatusBadge status={order.status} /></div><p className="mt-1 text-xs text-muted-foreground">{new Date(order.createdAt).toLocaleString('vi-VN')} • {order.paymentMethod === 'COD' ? 'Thanh toán khi nhận hàng' : 'Chuyển khoản'}</p></div>
+              <div className="text-right"><strong className="text-lg text-primary">{money.format(order.total)}</strong><p className="mt-1 text-xs text-muted-foreground">{order.items.reduce((sum, item) => sum + item.quantity, 0)} sản phẩm</p></div>
+            </div>
+            <div className="grid lg:grid-cols-[1.2fr_.8fr]">
+              <div className="divide-y p-5">
+                {order.items.map((item) => (
+                  <div key={`${order.id}-${item.sku}`} className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
+                    <div><strong className="text-sm">{item.productName}</strong><p className="mt-1 text-xs text-muted-foreground">{item.variantName} • SKU {item.sku}</p>{item.serialNumbers?.length ? <p className="mt-1 font-mono text-[11px] text-primary">Serial: {item.serialNumbers.join(', ')}</p> : null}</div>
+                    <div className="text-right text-sm"><strong>x{item.quantity}</strong><p className="mt-1 text-xs text-muted-foreground">{money.format(item.lineTotal)}</p></div>
+                  </div>
+                ))}
+              </div>
+              <div className="border-t bg-slate-50 p-5 lg:border-l lg:border-t-0">
+                <h3 className="text-sm font-bold">Thông tin giao hàng</h3>
+                <p className="mt-3 text-sm font-medium">{order.customerName}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{order.phone} • {order.email}</p>
+                <p className="mt-2 text-xs leading-5 text-muted-foreground">{order.shippingAddress}</p>
+                {order.customerNote && <p className="mt-3 rounded-lg bg-white p-3 text-xs"><strong>Ghi chú:</strong> {order.customerNote}</p>}
+                <div className="mt-5 flex flex-wrap gap-2">
+                  {actions(order).map((action) => <Button key={action.status} size="sm" variant={action.danger ? 'outline' : 'default'} className={action.danger ? 'border-rose-200 text-rose-700 hover:bg-rose-50' : ''} onClick={() => onStatusChange(order, action.status)}>{action.label}</Button>)}
+                </div>
+              </div>
+            </div>
+          </article>
+        ))}
+        {!filtered.length && <div className="rounded-3xl border border-dashed bg-white p-12 text-center text-sm text-muted-foreground">Không tìm thấy đơn hàng phù hợp.</div>}
       </div>
     </section>
-  );
-}
-function OrderTable({ orders }: { orders: Order[] }) {
-  return (
-    <Table className="mt-4">
-      <TableHeader>
-        <TableRow>
-          <TableHead>Mã đơn</TableHead>
-          <TableHead>Khách hàng</TableHead>
-          <TableHead>Tổng tiền</TableHead>
-          <TableHead>Trạng thái</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {orders.map((order) => (
-          <TableRow key={order.id}>
-            <TableCell className="font-semibold">{order.code}</TableCell>
-            <TableCell>{order.customerName}</TableCell>
-            <TableCell>{money.format(order.total)}</TableCell>
-            <TableCell>
-              <StatusBadge status={order.status} />
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
   );
 }
 function StatusBadge({ status }: { status: OrderStatus }) {
@@ -1093,12 +1110,23 @@ function InventoryPanel({
 
 function ProductsPanel({
   products,
-  onCreate,
+  onSave,
+  onArchive,
 }: {
   products: Product[];
-  onCreate: (event: SyntheticEvent<HTMLFormElement>) => void;
+  onSave: (id: string | null, payload: unknown) => Promise<boolean>;
+  onArchive: (product: Product) => void;
 }) {
   const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState<Product | null>(null);
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('ALL');
+  const categories = Array.from(new Set(products.map((product) => product.category))).sort();
+  const filtered = products.filter((product) => {
+    const keyword = query.trim().toLowerCase();
+    return (category === 'ALL' || product.category === category)
+      && (!keyword || `${product.name} ${product.category} ${product.variants.map((variant) => variant.sku).join(' ')}`.toLowerCase().includes(keyword));
+  });
   return (
     <section>
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -1110,65 +1138,27 @@ function ProductsPanel({
             Quản lý sản phẩm
           </h2>
         </div>
-        <Button onClick={() => setShowForm((value) => !value)}>
+        <Button onClick={() => { setEditing(null); setShowForm((value) => !value); }}>
           <PackagePlus /> Thêm sản phẩm
         </Button>
       </div>
       {showForm && (
-        <form
-          onSubmit={onCreate}
-          className="mt-6 grid gap-4 rounded-3xl border bg-white p-6 shadow-sm sm:grid-cols-2 xl:grid-cols-4"
-        >
-          <Input required name="name" placeholder="Tên sản phẩm" />
-          <Input required name="category" placeholder="Danh mục" />
-          <Input required name="sku" placeholder="SKU" />
-          <Input required name="variantName" placeholder="Tên biến thể" />
-          <Input
-            required
-            name="price"
-            type="number"
-            min="0"
-            placeholder="Giá bán"
-          />
-          <Input
-            required
-            name="stock"
-            type="number"
-            min="0"
-            placeholder="Tồn đầu kỳ"
-          />
-          <Input
-            required
-            name="imageUrl"
-            type="url"
-            placeholder="URL hình ảnh"
-            className="sm:col-span-2"
-          />
-          <Input
-            required
-            name="description"
-            placeholder="Mô tả ngắn"
-            className="sm:col-span-2 xl:col-span-3"
-          />
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="serialTracked" /> Quản lý serial
-          </label>
-          <Button type="submit" className="sm:col-span-2 xl:col-span-4">
-            Lưu sản phẩm mới
-          </Button>
-        </form>
+        <ProductEditor product={editing} onCancel={() => { setShowForm(false); setEditing(null); }} onSave={onSave} />
       )}
-      <div className="mt-6 overflow-hidden rounded-3xl border bg-white p-6 shadow-sm">
+      <div className="mt-6 grid gap-3 rounded-2xl border bg-white p-4 shadow-sm md:grid-cols-[1fr_230px]">
+        <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm tên sản phẩm hoặc SKU..." />
+        <select value={category} onChange={(event) => setCategory(event.target.value)} className="h-10 rounded-lg border bg-white px-3 text-sm"><option value="ALL">Tất cả danh mục</option>{categories.map((item) => <option key={item}>{item}</option>)}</select>
+      </div>
+      <div className="mt-5 overflow-hidden rounded-3xl border bg-white p-6 shadow-sm">
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {products.map((product) => (
+          {filtered.map((product) => (
             <article key={product.id} className="rounded-2xl border p-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <Badge variant="outline">{product.category}</Badge>
                   <h3 className="mt-3 font-bold">{product.name}</h3>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {product.variants.length} biến thể •{' '}
-                    {product.reviewCount || 0} đánh giá
+                    {product.variants.length} biến thể • {product.reviewCount || 0} đánh giá
                   </p>
                 </div>
                 <span className="grid size-9 place-items-center rounded-xl bg-blue-50 text-primary">
@@ -1181,16 +1171,84 @@ function ProductsPanel({
                     key={variant.id}
                     className="flex justify-between rounded-lg bg-muted/60 p-2 text-xs"
                   >
-                    <span>{variant.sku}</span>
+                    <span><strong>{variant.sku}</strong><small className="ml-2 text-muted-foreground">Còn {variant.available}</small></span>
                     <strong>{money.format(variant.price)}</strong>
                   </div>
                 ))}
               </div>
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <Button type="button" size="sm" variant="outline" onClick={() => { setEditing(product); setShowForm(true); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><Pencil /> Sửa</Button>
+                <Button type="button" size="sm" variant="outline" className="border-rose-200 text-rose-700 hover:bg-rose-50" onClick={() => onArchive(product)}><Trash2 /> Xóa</Button>
+              </div>
             </article>
           ))}
         </div>
+        {!filtered.length && <p className="py-12 text-center text-sm text-muted-foreground">Không tìm thấy sản phẩm phù hợp.</p>}
       </div>
     </section>
+  );
+}
+
+function ProductEditor({ product, onSave, onCancel }: { product: Product | null; onSave: (id: string | null, payload: unknown) => Promise<boolean>; onCancel: () => void }) {
+  const first = product?.variants[0];
+  const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const text = (key: string) => formText(form, key);
+    const primaryVariant = {
+      id: first?.id,
+      sku: text('sku'),
+      name: text('variantName'),
+      edition: text('edition'),
+      region: text('region'),
+      storage: text('storage') || null,
+      price: Number(text('price')),
+      compareAtPrice: text('compareAtPrice') ? Number(text('compareAtPrice')) : null,
+      openingStock: product ? first?.available ?? 0 : Number(text('stock')),
+      lowStockThreshold: Number(text('lowStockThreshold')),
+      serialTracked: form.get('serialTracked') === 'on',
+    };
+    const remainingVariants = product?.variants.slice(1).map((variant) => ({
+      id: variant.id,
+      sku: variant.sku,
+      name: variant.name,
+      edition: variant.edition,
+      region: variant.region,
+      storage: variant.storage,
+      price: variant.price,
+      compareAtPrice: variant.compareAtPrice,
+      openingStock: variant.available,
+      lowStockThreshold: variant.lowStockThreshold,
+      serialTracked: variant.serialTracked,
+    })) ?? [];
+    const ok = await onSave(product?.id ?? null, {
+      name: text('name'), slug: product?.slug, category: text('category'), description: text('description'), imageUrl: text('imageUrl'),
+      featured: form.get('featured') === 'on', active: true, variants: [primaryVariant, ...remainingVariants],
+    });
+    if (ok) onCancel();
+  };
+  return (
+    <form key={product?.id ?? 'new'} onSubmit={submit} className="mt-6 rounded-3xl border bg-white p-6 shadow-sm">
+      <div className="flex items-center justify-between gap-3"><div><h3 className="font-bold">{product ? 'Chỉnh sửa sản phẩm' : 'Thêm sản phẩm mới'}</h3><p className="mt-1 text-xs text-muted-foreground">Thông tin bán hàng, SKU, giá và tồn kho</p></div><Button type="button" variant="outline" size="sm" onClick={onCancel}>Đóng</Button></div>
+      <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <Input required name="name" defaultValue={product?.name} placeholder="Tên sản phẩm" />
+        <Input required name="category" defaultValue={product?.category} placeholder="Danh mục" />
+        <Input required name="sku" defaultValue={first?.sku} placeholder="Mã SKU" />
+        <Input required name="variantName" defaultValue={first?.name} placeholder="Tên biến thể" />
+        <Input name="edition" defaultValue={first?.edition || 'Standard'} placeholder="Phiên bản" />
+        <Input name="region" defaultValue={first?.region || 'Asia'} placeholder="Khu vực" />
+        <Input name="storage" defaultValue={first?.storage || ''} placeholder="Dung lượng" />
+        <Input required name="price" type="number" min="0" defaultValue={first?.price} placeholder="Giá bán" />
+        <Input name="compareAtPrice" type="number" min="0" defaultValue={first?.compareAtPrice || ''} placeholder="Giá niêm yết" />
+        <Input required={!product} disabled={Boolean(product)} name="stock" type="number" min="0" defaultValue={first?.available ?? 0} placeholder={product ? 'Tồn kho quản lý tại mục Tồn kho' : 'Tồn đầu kỳ'} />
+        <Input required name="lowStockThreshold" type="number" min="0" defaultValue={first?.lowStockThreshold ?? 5} placeholder="Ngưỡng sắp hết" />
+        <Input required name="imageUrl" type="url" defaultValue={product?.imageUrl} placeholder="URL hình ảnh" className="md:col-span-2" />
+        <textarea required name="description" rows={4} defaultValue={product?.description} placeholder="Mô tả sản phẩm" className="rounded-lg border bg-white px-3 py-2 text-sm md:col-span-2 xl:col-span-4" />
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="featured" defaultChecked={product?.featured} /> Sản phẩm nổi bật</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="serialTracked" defaultChecked={first?.serialTracked} /> Quản lý serial</label>
+      </div>
+      <div className="mt-5 flex justify-end gap-2"><Button type="button" variant="outline" onClick={onCancel}>Hủy</Button><Button type="submit">{product ? 'Lưu thay đổi' : 'Tạo sản phẩm'}</Button></div>
+    </form>
   );
 }
 
@@ -1460,7 +1518,7 @@ function ProcurementPanel({
   );
 }
 
-function ReviewsPanel({ reviews }: { reviews: AdminReview[] }) {
+function ReviewsPanel({ reviews, onReply }: { reviews: AdminReview[]; onReply: (review: AdminReview, reply: string) => Promise<boolean> }) {
   const groups = Object.entries(
     reviews.reduce<Record<string, AdminReview[]>>((result, review) => {
       const key = review.sku || 'CHUA-XAC-DINH-SKU';
@@ -1504,6 +1562,7 @@ function ReviewsPanel({ reviews }: { reviews: AdminReview[] }) {
                     <h4 className="mt-3 text-sm font-semibold">{review.title}</h4>
                     <p className="mt-1 text-sm text-muted-foreground">{review.comment}</p>
                     <p className="mt-3 text-[11px] text-muted-foreground">{new Date(review.createdAt).toLocaleString('vi-VN')} {review.verifiedPurchase && '• Đã mua hàng'}</p>
+                    <ReviewReply review={review} onReply={onReply} />
                   </div>
                 ))}
               </div>
@@ -1516,6 +1575,21 @@ function ReviewsPanel({ reviews }: { reviews: AdminReview[] }) {
         )}
       </div>
     </section>
+  );
+}
+
+function ReviewReply({ review, onReply }: { review: AdminReview; onReply: (review: AdminReview, reply: string) => Promise<boolean> }) {
+  const [editing, setEditing] = useState(!review.shopReply);
+  const [reply, setReply] = useState(review.shopReply ?? '');
+  const [busy, setBusy] = useState(false);
+  if (!editing && review.shopReply) return (
+    <div className="mt-4 rounded-xl border-l-4 border-primary bg-blue-50 p-4 text-sm"><div className="flex items-center justify-between gap-3"><strong className="text-primary">Phản hồi của shop</strong><button type="button" onClick={() => setEditing(true)} className="text-xs font-semibold text-primary">Chỉnh sửa</button></div><p className="mt-2 text-muted-foreground">{review.shopReply}</p><p className="mt-2 text-[11px] text-muted-foreground">{review.shopRepliedBy || 'PlayStation System'} {review.shopRepliedAt && `• ${new Date(review.shopRepliedAt).toLocaleString('vi-VN')}`}</p></div>
+  );
+  return (
+    <form className="mt-4" onSubmit={async (event) => { event.preventDefault(); if (!reply.trim()) return; setBusy(true); const ok = await onReply(review, reply.trim()); setBusy(false); if (ok) setEditing(false); }}>
+      <textarea value={reply} onChange={(event) => setReply(event.target.value)} rows={3} maxLength={1000} placeholder="Nhập phản hồi công khai của shop..." className="w-full rounded-xl border px-3 py-2 text-sm" />
+      <div className="mt-2 flex justify-end gap-2">{review.shopReply && <Button type="button" size="sm" variant="outline" onClick={() => { setReply(review.shopReply ?? ''); setEditing(false); }}>Hủy</Button>}<Button type="submit" size="sm" disabled={busy || !reply.trim()}>{busy ? 'Đang lưu...' : review.shopReply ? 'Cập nhật phản hồi' : 'Trả lời đánh giá'}</Button></div>
+    </form>
   );
 }
 

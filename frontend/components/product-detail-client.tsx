@@ -384,6 +384,17 @@ export function ProductDetailClient({
                     <p className="mt-2 text-sm leading-6 text-muted-foreground">
                       {review.comment}
                     </p>
+                    {review.shopReply && (
+                      <div className="mt-4 rounded-xl border-l-4 border-primary bg-blue-50 p-4 text-sm">
+                        <strong className="text-primary">Phản hồi từ PlayStation System</strong>
+                        <p className="mt-2 leading-6 text-muted-foreground">{review.shopReply}</p>
+                        {review.shopRepliedAt && (
+                          <p className="mt-2 text-[11px] text-muted-foreground">
+                            {new Date(review.shopRepliedAt).toLocaleString('vi-VN')}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </article>
                 ))
               ) : (

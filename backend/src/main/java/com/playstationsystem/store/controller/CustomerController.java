@@ -63,6 +63,11 @@ public class CustomerController {
         return reviews.createForOrder(jwt.getSubject(), id, request);
     }
 
+    @GetMapping("/reviews")
+    public List<AdminReviewView> reviews(@AuthenticationPrincipal Jwt jwt) {
+        return reviews.listForCustomer(jwt.getSubject());
+    }
+
     @GetMapping("/warranty-claims")
     public List<WarrantyClaim> claims(@AuthenticationPrincipal Jwt jwt) {
         return afterSales.customerClaims(jwt.getSubject());

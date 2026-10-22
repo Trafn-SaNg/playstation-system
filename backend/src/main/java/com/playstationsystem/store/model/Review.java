@@ -27,4 +27,7 @@ public class Review {
     private boolean verifiedPurchase;
     private boolean approved;
     private Instant createdAt;
+    private String shopReply;
+    private Instant shopRepliedAt;
+    private String shopRepliedBy;
 }

@@ -1,6 +1,7 @@
 package com.playstationsystem.store.controller;
 
 import static com.playstationsystem.store.dto.ApiDtos.DashboardView;
+import static com.playstationsystem.store.dto.ApiDtos.AnalyticsView;
 import static com.playstationsystem.store.dto.ApiDtos.InventoryAdjustmentRequest;
 import static com.playstationsystem.store.dto.ApiDtos.InventoryView;
 import static com.playstationsystem.store.dto.ApiDtos.OrderStatusRequest;
@@ -61,6 +62,11 @@ public class AdminController {
     @GetMapping("/dashboard")
     public DashboardView dashboard() {
         return dashboardService.dashboard();
+    }
+
+    @GetMapping("/analytics")
+    public AnalyticsView analytics(@RequestParam(defaultValue = "30") int days) {
+        return dashboardService.analytics(days);
     }
 
     @GetMapping("/inventory")

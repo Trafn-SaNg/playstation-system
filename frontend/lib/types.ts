@@ -104,6 +104,8 @@ export type Review = {
   comment: string;
   verifiedPurchase: boolean;
   createdAt: string;
+  shopReply?: string | null;
+  shopRepliedAt?: string | null;
 };
 
 export type AdminReview = Review & {
@@ -113,6 +115,20 @@ export type AdminReview = Review & {
   orderCode?: string | null;
   email: string;
   approved: boolean;
+  shopRepliedBy?: string | null;
+};
+
+export type AdminAnalytics = {
+  days: 1 | 7 | 30 | 60;
+  revenue: number;
+  orders: number;
+  soldUnits: number;
+  averageOrderValue: number;
+  cancellationRate: number;
+  revenueByDay: Array<{ date: string; revenue: number; orders: number }>;
+  categories: Array<{ category: string; units: number; revenue: number }>;
+  topSkus: Array<{ sku: string; productName: string; units: number; revenue: number }>;
+  ordersByStatus: Record<OrderStatus, number>;
 };
 
 export type CouponQuote = {

@@ -35,6 +35,7 @@ import {
   saveAuthSession,
 } from '@/lib/auth-session';
 import type {
+  AdminReview,
   CustomerProfile,
   Order,
   SupportTicket,
@@ -84,20 +85,23 @@ export default function AccountPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [claims, setClaims] = useState<WarrantyClaim[]>([]);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [reviews, setReviews] = useState<AdminReview[]>([]);
   const [sessionToken, setSessionToken] = useState('');
   const [orderStage, setOrderStage] = useState<OrderStage>('confirmation');
 
   const load = async (accessToken: string) => {
-    const [user, orderData, claimData, ticketData] = await Promise.all([
+    const [user, orderData, claimData, ticketData, reviewData] = await Promise.all([
       api.customerProfile(accessToken),
       api.customerOrders(accessToken),
       api.customerClaims(accessToken),
       api.customerTickets(accessToken),
+      api.customerReviews(accessToken),
     ]);
     setProfile(user);
     setOrders(orderData);
     setClaims(claimData);
     setTickets(ticketData);
+    setReviews(reviewData);
   };
   useEffect(() => {
     const session = readAuthSession();
@@ -117,13 +121,15 @@ export default function AccountPage() {
         api.customerOrders(session.accessToken),
         api.customerClaims(session.accessToken),
         api.customerTickets(session.accessToken),
+        api.customerReviews(session.accessToken),
       ])
-        .then(([user, orderData, claimData, ticketData]) => {
+        .then(([user, orderData, claimData, ticketData, reviewData]) => {
           if (cancelled) return;
           setProfile(user);
           setOrders(orderData);
           setClaims(claimData);
           setTickets(ticketData);
+          setReviews(reviewData);
         })
         .catch(() => clearAuthSession())
         .finally(() => {
@@ -342,6 +348,7 @@ export default function AccountPage() {
               setOrders([]);
               setClaims([]);
               setTickets([]);
+              setReviews([]);
               setSessionToken('');
             }}
           >
@@ -430,7 +437,9 @@ export default function AccountPage() {
                       order={order}
                       token={sessionToken}
                       busy={busy}
+                      reviews={reviews}
                       onCancel={cancelOrder}
+                      onReviewSaved={(saved) => setReviews((current) => [saved, ...current.filter((review) => review.id !== saved.id)])}
                     />
                   ))
               ) : (
@@ -565,12 +574,16 @@ function OrderCard({
   order,
   token,
   busy,
+  reviews,
   onCancel,
+  onReviewSaved,
 }: {
   order: Order;
   token: string;
   busy: boolean;
+  reviews: AdminReview[];
   onCancel: (order: Order) => void;
+  onReviewSaved: (review: AdminReview) => void;
 }) {
   const reviewReady = order.status === 'DELIVERED' || order.status === 'COMPLETED';
   return (
@@ -610,7 +623,15 @@ function OrderCard({
               </div>
               <span className="text-sm font-semibold">{money.format(item.lineTotal)}</span>
             </div>
-            {reviewReady && <ReviewForm order={order} item={item} token={token} />}
+            {reviewReady && (
+              <ReviewForm
+                order={order}
+                item={item}
+                token={token}
+                existingReview={reviews.find((review) => review.orderCode === order.code && review.sku === item.sku)}
+                onSaved={onReviewSaved}
+              />
+            )}
           </div>
         ))}
       </div>
@@ -622,12 +643,16 @@ function ReviewForm({
   order,
   item,
   token,
+  existingReview,
+  onSaved,
 }: {
   order: Order;
   item: Order['items'][number];
   token: string;
+  existingReview?: AdminReview;
+  onSaved: (review: AdminReview) => void;
 }) {
-  const [submitted, setSubmitted] = useState(false);
+  const [savedReview, setSavedReview] = useState<AdminReview | undefined>(existingReview);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const fieldId = `review-${order.id}-${item.sku}`.replace(/[^a-zA-Z0-9-_]/g, '-');
@@ -642,25 +667,39 @@ function ReviewForm({
     setBusy(true);
     setMessage('');
     try {
-      await api.createCustomerReview(token, order.id, {
+      const saved = await api.createCustomerReview(token, order.id, {
         sku: item.sku,
         rating: Number(text('rating')),
         title: text('title'),
         comment: text('comment'),
       });
-      setSubmitted(true);
+      setSavedReview(saved);
+      onSaved(saved);
       setMessage('Đánh giá đã được ghi nhận. Cảm ơn bạn!');
     } catch (caught) {
       const text = caught instanceof Error ? caught.message : 'Không thể gửi đánh giá';
       setMessage(text);
-      if (text.toLowerCase().includes('đã được đánh giá')) setSubmitted(true);
     } finally {
       setBusy(false);
     }
   };
 
-  if (submitted)
-    return <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700"><CheckCircle2 className="mr-2 inline size-4" />{message}</p>;
+  if (savedReview)
+    return (
+      <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/60 p-4 text-sm">
+        <p className="font-semibold text-emerald-800"><CheckCircle2 className="mr-2 inline size-4" />Đánh giá của bạn · {savedReview.rating}/5 sao</p>
+        <p className="mt-2 font-medium">{savedReview.title}</p>
+        <p className="mt-1 text-muted-foreground">{savedReview.comment}</p>
+        {savedReview.shopReply && (
+          <div className="mt-3 rounded-lg border-l-4 border-primary bg-white p-3">
+            <strong className="text-primary">Phản hồi từ PlayStation System</strong>
+            <p className="mt-1 text-muted-foreground">{savedReview.shopReply}</p>
+            {savedReview.shopRepliedAt && <p className="mt-2 text-[11px] text-muted-foreground">{new Date(savedReview.shopRepliedAt).toLocaleString('vi-VN')}</p>}
+          </div>
+        )}
+        {message && <p className="mt-2 text-emerald-700">{message}</p>}
+      </div>
+    );
 
   return (
     <form onSubmit={submit} className="mt-4 grid gap-3 rounded-xl border border-blue-100 bg-blue-50/50 p-4 md:grid-cols-[120px_1fr]">

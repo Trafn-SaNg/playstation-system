@@ -4,6 +4,7 @@ import static com.playstationsystem.store.dto.ApiDtos.ReviewCreateRequest;
 import static com.playstationsystem.store.dto.ApiDtos.ReviewView;
 import static com.playstationsystem.store.dto.ApiDtos.CustomerOrderReviewRequest;
 import static com.playstationsystem.store.dto.ApiDtos.AdminReviewView;
+import static com.playstationsystem.store.dto.ApiDtos.ReviewReplyRequest;
 
 import java.time.Instant;
 import java.util.List;
@@ -83,6 +84,25 @@ public class ReviewService {
                 .toList();
     }
 
+    public List<AdminReviewView> listForCustomer(String email) {
+        return reviews.findByEmailIgnoreCaseOrderByCreatedAtDesc(email).stream()
+                .map(review -> toAdminView(review, products.findById(review.getProductId())
+                        .map(Product::getName).orElse("Sản phẩm không còn kinh doanh")))
+                .toList();
+    }
+
+    public AdminReviewView reply(String id, String adminName, ReviewReplyRequest request) {
+        Review review = reviews.findById(id)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy đánh giá"));
+        review.setShopReply(request.reply().trim());
+        review.setShopRepliedAt(Instant.now());
+        review.setShopRepliedBy(adminName);
+        Review saved = reviews.save(review);
+        String productName = products.findById(saved.getProductId())
+                .map(Product::getName).orElse("Sản phẩm không còn kinh doanh");
+        return toAdminView(saved, productName);
+    }
+
     private Product product(String slug) {
         return products.findBySlugAndActiveTrue(slug)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy sản phẩm"));
@@ -90,13 +110,15 @@ public class ReviewService {
 
     private ReviewView toView(Review review) {
         return new ReviewView(review.getId(), review.getCustomerName(), review.getRating(), review.getTitle(),
-                review.getComment(), review.isVerifiedPurchase(), review.getCreatedAt());
+                review.getComment(), review.isVerifiedPurchase(), review.getCreatedAt(),
+                review.getShopReply(), review.getShopRepliedAt());
     }
 
     private AdminReviewView toAdminView(Review review, String productName) {
         return new AdminReviewView(review.getId(), review.getProductId(), productName,
                 review.getSku(), review.getOrderCode(), review.getCustomerName(), review.getEmail(),
                 review.getRating(), review.getTitle(), review.getComment(),
-                review.isVerifiedPurchase(), review.isApproved(), review.getCreatedAt());
+                review.isVerifiedPurchase(), review.isApproved(), review.getCreatedAt(),
+                review.getShopReply(), review.getShopRepliedAt(), review.getShopRepliedBy());
     }
 }

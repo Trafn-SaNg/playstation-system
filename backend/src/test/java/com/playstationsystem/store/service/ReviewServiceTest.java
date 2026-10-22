@@ -13,8 +13,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import com.playstationsystem.store.dto.ApiDtos.CustomerOrderReviewRequest;
+import com.playstationsystem.store.dto.ApiDtos.ReviewReplyRequest;
 import com.playstationsystem.store.exception.BusinessException;
 import com.playstationsystem.store.model.Order;
+import com.playstationsystem.store.model.Product;
 import com.playstationsystem.store.model.Review;
 import com.playstationsystem.store.repository.OrderRepository;
 import com.playstationsystem.store.repository.ProductRepository;
@@ -62,6 +64,22 @@ class ReviewServiceTest {
                 new CustomerOrderReviewRequest("PS5-SLIM", 5, "Rất tốt", "Nội dung đánh giá")))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("sau khi đã nhận hàng");
+    }
+
+    @Test
+    void adminReplyIsSavedAndReturnedToCustomer() {
+        Review review = Review.builder().id("r1").productId("p1")
+                .customerName("Nguyễn Văn A").email("buyer@example.com")
+                .rating(5).title("Rất tốt").comment("Sản phẩm ổn định").build();
+        when(reviews.findById("r1")).thenReturn(Optional.of(review));
+        when(reviews.save(any(Review.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(products.findById("p1")).thenReturn(Optional.of(Product.builder().id("p1").name("PlayStation 5 Slim").build()));
+
+        var result = service.reply("r1", "Quản trị viên", new ReviewReplyRequest("Cảm ơn bạn đã ủng hộ shop."));
+
+        assertThat(result.shopReply()).isEqualTo("Cảm ơn bạn đã ủng hộ shop.");
+        assertThat(result.shopRepliedBy()).isEqualTo("Quản trị viên");
+        assertThat(result.shopRepliedAt()).isNotNull();
     }
 
     private Order deliveredOrder() {

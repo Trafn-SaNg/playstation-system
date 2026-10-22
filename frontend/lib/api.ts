@@ -1,4 +1,4 @@
-import type { AdminReview, CouponQuote, CustomerProfile, Dashboard, InventoryItem, Order, OrderStatus, Product, PurchaseOrder, Review, SerialNumber, Supplier, SupportTicket, WarrantyClaim } from './types';
+import type { AdminAnalytics, AdminReview, CouponQuote, CustomerProfile, Dashboard, InventoryItem, Order, OrderStatus, Product, PurchaseOrder, Review, SerialNumber, Supplier, SupportTicket, WarrantyClaim } from './types';
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080/api';
 
@@ -43,6 +43,7 @@ export const api = {
   customerProfile: (token: string) => request<CustomerProfile>('/customer/profile', { headers: { Authorization: `Bearer ${token}` } }),
   updateCustomerProfile: (token: string, payload: unknown) => request<CustomerProfile>('/customer/profile', { method: 'PATCH', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
   customerOrders: (token: string) => request<Order[]>('/customer/orders', { headers: { Authorization: `Bearer ${token}` } }),
+  customerReviews: (token: string) => request<AdminReview[]>('/customer/reviews', { headers: { Authorization: `Bearer ${token}` } }),
   cancelCustomerOrder: (token: string, id: string) => request<Order>(`/customer/orders/${id}/cancel`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` } }),
   createCustomerReview: (token: string, orderId: string, payload: { sku: string; rating: number; title: string; comment: string }) => request<AdminReview>(`/customer/orders/${orderId}/reviews`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
   customerClaims: (token: string) => request<WarrantyClaim[]>('/customer/warranty-claims', { headers: { Authorization: `Bearer ${token}` } }),
@@ -52,11 +53,15 @@ export const api = {
   createSupportTicket: (payload: unknown) => request<SupportTicket>('/support/tickets', { method: 'POST', body: JSON.stringify(payload) }),
   lookupSupportTicket: (code: string, email: string) => request<SupportTicket>(`/support/tickets/${encodeURIComponent(code)}?email=${encodeURIComponent(email)}`),
   dashboard: (token: string) => request<Dashboard>('/admin/dashboard', { headers: { Authorization: `Bearer ${token}` } }),
+  analytics: (token: string, days: 1 | 7 | 30 | 60) => request<AdminAnalytics>(`/admin/analytics?days=${days}`, { headers: { Authorization: `Bearer ${token}` } }),
   inventory: (token: string) => request<InventoryItem[]>('/admin/inventory', { headers: { Authorization: `Bearer ${token}` } }),
   orders: (token: string) => request<Order[]>('/admin/orders', { headers: { Authorization: `Bearer ${token}` } }),
   adminReviews: (token: string) => request<AdminReview[]>('/admin/reviews', { headers: { Authorization: `Bearer ${token}` } }),
+  replyReview: (token: string, id: string, reply: string) => request<AdminReview>(`/admin/reviews/${id}/reply`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ reply }) }),
   adminProducts: (token: string) => request<Product[]>('/products', { headers: { Authorization: `Bearer ${token}` } }),
   createProduct: (token: string, payload: unknown) => request<Product>('/admin/products', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
+  updateProduct: (token: string, id: string, payload: unknown) => request<Product>(`/admin/products/${id}`, { method: 'PUT', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
+  archiveProduct: (token: string, id: string) => request<void>(`/admin/products/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }),
   serials: (token: string, sku = '') => request<SerialNumber[]>(`/admin/serials${sku ? `?sku=${encodeURIComponent(sku)}` : ''}`, { headers: { Authorization: `Bearer ${token}` } }),
   addSerials: (token: string, payload: { sku: string; warehouseCode: string; serialNumbers: string[] }) => request<SerialNumber[]>('/admin/serials', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
   suppliers: (token: string) => request<Supplier[]>('/admin/suppliers', { headers: { Authorization: `Bearer ${token}` } }),
