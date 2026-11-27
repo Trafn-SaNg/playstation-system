@@ -596,7 +596,7 @@ export default function AdminPage() {
 
   return (
     <main className="min-h-screen bg-[#f4f7fb] text-[#12213d] lg:grid lg:grid-cols-[240px_1fr]">
-      <aside className="hidden min-h-screen flex-col bg-[#07132f] p-5 text-white lg:flex">
+      <aside className="tech-sidebar hidden min-h-screen flex-col bg-[#07132f] p-5 text-white lg:flex">
         <Link href="/" className="flex items-center gap-2.5 px-2">
           <span className="grid size-9 place-items-center rounded-xl bg-blue-600">
             <Gamepad2 className="size-5" />
@@ -690,7 +690,7 @@ export default function AdminPage() {
       </aside>
 
       <div className="min-w-0">
-        <header className="border-b bg-white">
+        <header className="tech-header border-b bg-white">
           <div className="flex h-18 items-center justify-between px-5 sm:px-8">
             <div>
               <p className="text-xs text-muted-foreground">
@@ -753,6 +753,7 @@ export default function AdminPage() {
               {error}
             </p>
           )}
+          <div key={page} className="admin-panel-enter">
           {page === 'dashboard' && (
             <DashboardPanel
               dashboard={dashboard}
@@ -801,6 +802,7 @@ export default function AdminPage() {
               onAdvanceTicket={advanceSupportTicket}
             />
           )}
+          </div>
         </div>
       </div>
     </main>
@@ -821,7 +823,8 @@ function NavButton({
   return (
     <button
       onClick={onClick}
-      className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${active ? 'bg-blue-600 font-semibold text-white' : 'text-blue-100/65 hover:bg-white/5 hover:text-white'}`}
+      data-active={active}
+      className={`tech-admin-nav flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${active ? 'bg-blue-600 font-semibold text-white shadow-[0_10px_30px_rgba(37,99,235,.22)]' : 'text-blue-100/65 hover:bg-white/5 hover:text-white'}`}
     >
       <Icon className="size-4" />
       {children}

@@ -317,9 +317,9 @@ export default function AccountPage() {
       <main className="min-h-screen bg-muted/30">
         <StoreHeader />
         <div className="mx-auto grid max-w-6xl gap-8 px-5 py-12 lg:grid-cols-[1fr_.8fr] sm:px-8">
-          <section className="relative overflow-hidden rounded-[2rem] bg-[#07132f] p-8 text-white sm:p-12">
+          <section data-reveal="left" className="tech-surface relative overflow-hidden rounded-[2rem] bg-[#07132f] p-8 text-white sm:p-12">
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_20%,rgba(37,99,235,.38),transparent_32%)]" />
-            <div className="relative">
+            <div className="relative z-10">
               <span className="grid size-12 place-items-center rounded-2xl bg-blue-600">
                 <Gamepad2 />
               </span>
@@ -356,7 +356,9 @@ export default function AccountPage() {
           </section>
           <form
             onSubmit={authenticate}
-            className="h-fit rounded-[2rem] border bg-card p-7 shadow-xl sm:p-9"
+            data-reveal="right"
+            data-spotlight
+            className="tech-card relative h-fit rounded-[2rem] border bg-card p-7 shadow-xl sm:p-9"
           >
             <p className="text-xs font-bold uppercase tracking-[.18em] text-primary">
               Cổng đăng nhập PlayStation System

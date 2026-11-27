@@ -86,9 +86,9 @@ export default function WarrantyPage() {
   return (
     <main className="min-h-screen bg-muted/25">
       <StoreHeader />
-      <section className="relative overflow-hidden bg-[#07132f] px-5 py-16 text-white">
+      <section className="tech-surface relative overflow-hidden bg-[#07132f] px-5 py-16 text-white">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_75%_30%,rgba(37,99,235,.4),transparent_28%)]" />
-        <div className="relative mx-auto max-w-3xl text-center">
+        <div data-reveal="scale" className="relative z-10 mx-auto max-w-3xl text-center">
           <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-blue-600">
             <ShieldCheck className="size-7" />
           </span>
@@ -103,7 +103,7 @@ export default function WarrantyPage() {
           </p>
           <form
             onSubmit={lookup}
-            className="mx-auto mt-8 flex max-w-xl gap-2 rounded-2xl bg-white p-2"
+            className="tech-frame mx-auto mt-8 flex max-w-xl gap-2 rounded-2xl bg-white p-2"
           >
             <Input
               name="serial"
@@ -121,7 +121,7 @@ export default function WarrantyPage() {
       </section>
       <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8">
         {claim ? (
-          <section className="mx-auto max-w-2xl rounded-3xl border bg-card p-8 text-center shadow-xl">
+          <section data-reveal="scale" data-spotlight className="tech-card relative mx-auto max-w-2xl rounded-3xl border bg-card p-8 text-center shadow-xl">
             <span className="mx-auto grid size-14 place-items-center rounded-full bg-emerald-100 text-emerald-600">
               <CheckCircle2 />
             </span>
@@ -150,7 +150,7 @@ export default function WarrantyPage() {
           </section>
         ) : serial ? (
           <div className="grid gap-6 lg:grid-cols-[.8fr_1.2fr]">
-            <section className="h-fit rounded-3xl border bg-card p-6 shadow-sm">
+            <section data-reveal="left" data-spotlight className="tech-card relative h-fit rounded-3xl border bg-card p-6 shadow-sm">
               <div className="flex items-start justify-between">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-[.15em] text-primary">

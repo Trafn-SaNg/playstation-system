@@ -2,6 +2,7 @@
 
 import { type SyntheticEvent, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { ArrowLeft, Headphones, LogIn, MessageCircle, PackageSearch, Send, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { AUTH_SESSION_EVENT, type AuthSession, readAuthSession } from '@/lib/auth-session';
@@ -113,7 +114,7 @@ export function ChatWidget() {
     void api.readCustomerChat(session.accessToken, active.id).then((updated) => {
       setConversations((current) => current.map((item) => item.id === updated.id ? updated : item));
     }).catch(() => undefined);
-  }, [open, active?.id, active?.unreadForCustomer, session]);
+  }, [open, active, session]);
 
   useEffect(() => {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -154,7 +155,7 @@ export function ChatWidget() {
   return (
     <div className="fixed bottom-5 right-5 z-[120] sm:bottom-7 sm:right-7">
       {open && (
-        <section className="chat-panel-enter mb-3 flex h-[min(650px,calc(100vh-7rem))] w-[calc(100vw-2.5rem)] max-w-[390px] flex-col overflow-hidden rounded-3xl border bg-background shadow-2xl" aria-label="Chat với PlayStation System">
+        <section className="chat-panel-enter tech-panel mb-3 flex h-[min(650px,calc(100vh-7rem))] w-[calc(100vw-2.5rem)] max-w-[390px] flex-col overflow-hidden rounded-3xl border bg-background shadow-2xl" aria-label="Chat với PlayStation System">
           <header className="flex items-center gap-3 bg-[#07132f] px-4 py-3.5 text-white">
             {(active || context) && <button type="button" onClick={() => { setActiveId(''); setContext(null); }} className="grid size-8 place-items-center rounded-lg hover:bg-white/10" aria-label="Quay lại danh sách"><ArrowLeft className="size-4" /></button>}
             <span className="grid size-9 place-items-center rounded-xl bg-blue-600"><Headphones className="size-5" /></span>
@@ -164,7 +165,7 @@ export function ChatWidget() {
 
           {!isCustomer ? (
             <div className="grid flex-1 place-items-center p-7 text-center">
-              <div><span className="mx-auto grid size-14 place-items-center rounded-2xl bg-blue-50 text-primary"><LogIn /></span><h2 className="mt-4 font-bold">Đăng nhập để bắt đầu chat</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">Hội thoại sẽ được lưu trong tài khoản để bạn tiếp tục trao đổi trên mọi trang.</p><a href="/account" className="mt-5 inline-flex h-10 items-center rounded-xl bg-primary px-5 text-sm font-semibold text-white">Đăng nhập / Tạo tài khoản</a></div>
+              <div><span className="mx-auto grid size-14 place-items-center rounded-2xl bg-blue-50 text-primary"><LogIn /></span><h2 className="mt-4 font-bold">Đăng nhập để bắt đầu chat</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">Hội thoại sẽ được lưu trong tài khoản để bạn tiếp tục trao đổi trên mọi trang.</p><Link href="/account" className="mt-5 inline-flex h-10 items-center rounded-xl bg-primary px-5 text-sm font-semibold text-white">Đăng nhập / Tạo tài khoản</Link></div>
             </div>
           ) : active ? (
             <>
@@ -192,7 +193,7 @@ export function ChatWidget() {
           )}
         </section>
       )}
-      <button type="button" onClick={() => { setOpen((value) => !value); if (!open) { setContext(null); setActiveId(''); } }} className={`ml-auto flex h-14 items-center gap-2 rounded-full bg-primary px-5 font-semibold text-white shadow-xl transition hover:-translate-y-0.5 hover:bg-primary/90 ${open ? '' : 'motion-glow'}`} aria-expanded={open} aria-label="Chat với cửa hàng"><MessageCircle className="size-5" /><span className="hidden sm:inline">Chat với shop</span>{unread > 0 && <span className="grid size-5 place-items-center rounded-full bg-rose-500 text-[10px] font-bold">{unread > 9 ? '9+' : unread}</span>}</button>
+      <button type="button" onClick={() => { setOpen((value) => !value); if (!open) { setContext(null); setActiveId(''); } }} className={`tech-button ml-auto flex h-14 items-center gap-2 rounded-full bg-primary px-5 font-semibold text-white shadow-xl transition hover:-translate-y-0.5 hover:bg-primary/90 ${open ? '' : 'motion-glow'}`} aria-expanded={open} aria-label="Chat với cửa hàng"><MessageCircle className="size-5" /><span className="hidden sm:inline">Chat với shop</span>{unread > 0 && <span className="tech-status-pop grid size-5 place-items-center rounded-full bg-rose-500 text-[10px] font-bold">{unread > 9 ? '9+' : unread}</span>}</button>
     </div>
   );
 }

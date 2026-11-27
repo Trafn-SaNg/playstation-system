@@ -143,8 +143,8 @@ export function ProductDetailClient({
           <span className="text-foreground">{product.name}</span>
         </nav>
         <section className="mt-6 grid gap-10 lg:grid-cols-[1.02fr_.98fr]">
-          <div>
-            <div className="relative aspect-square overflow-hidden rounded-[2rem] bg-gradient-to-br from-slate-50 to-blue-50 p-10">
+          <div data-reveal="left">
+            <div data-spotlight className="tech-frame relative aspect-square overflow-hidden rounded-[2rem] bg-gradient-to-br from-slate-50 to-blue-50 p-10">
               <Badge className="absolute left-5 top-5 z-10 bg-white text-[#07132f]">
                 Chính hãng Sony
               </Badge>
@@ -152,7 +152,7 @@ export function ProductDetailClient({
                 unoptimized
                 fill
                 sizes="(max-width: 1024px) 100vw, 50vw"
-                className="object-contain p-10 mix-blend-multiply"
+                className="tech-float object-contain p-10 mix-blend-multiply"
                 src={product.imageUrl}
                 alt={product.name}
               />
@@ -170,7 +170,7 @@ export function ProductDetailClient({
               )}
             </div>
           </div>
-          <div className="py-2">
+          <div data-reveal="right" data-reveal-delay="2" className="py-2">
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
               {product.category}
             </p>
@@ -199,7 +199,7 @@ export function ProductDetailClient({
                   <button
                     key={item.id}
                     onClick={() => setVariantId(item.id)}
-                    className={`relative rounded-2xl border p-4 text-left ${variant.id === item.id ? 'border-primary bg-blue-50 ring-1 ring-primary' : ''}`}
+                    className={`tech-card relative rounded-2xl border p-4 text-left ${variant.id === item.id ? 'border-primary bg-blue-50 ring-1 ring-primary' : ''}`}
                   >
                     <strong className="block text-sm">{item.name}</strong>
                     <span className="mt-1 block text-xs text-muted-foreground">
@@ -212,7 +212,7 @@ export function ProductDetailClient({
                 ))}
               </div>
             </div>
-            <div className="mt-7 rounded-3xl border bg-card p-5">
+            <div data-spotlight className="tech-card tech-panel relative mt-7 rounded-3xl border bg-card p-5">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <p className="text-sm text-muted-foreground">Giá bán</p>
@@ -233,7 +233,7 @@ export function ProductDetailClient({
                 <Button
                   disabled={variant.available < 1}
                   onClick={add}
-                  className="h-12 rounded-xl text-base font-bold"
+                  className="tech-button h-12 rounded-xl text-base font-bold"
                 >
                   <ShoppingBag /> Thêm vào giỏ
                 </Button>
@@ -282,7 +282,7 @@ export function ProductDetailClient({
                 <MessageCircle /> Chat với shop về sản phẩm này
               </Button>
               {message && (
-                <output className={`mt-3 block text-sm font-medium ${messageIsError ? 'text-rose-600' : 'text-emerald-600'}`}>
+                <output className={`tech-status-pop mt-3 block text-sm font-medium ${messageIsError ? 'text-rose-600' : 'text-emerald-600'}`}>
                   {messageIsError ? '!' : '✓'} {message}
                 </output>
               )}
@@ -305,6 +305,7 @@ export function ProductDetailClient({
                 return (
                   <div
                     key={label as string}
+                    data-reveal="up"
                     className="flex items-center gap-2 rounded-xl bg-muted/60 p-3 text-xs font-medium"
                   >
                     <I className="size-4 text-primary" />
@@ -396,7 +397,8 @@ export function ProductDetailClient({
                 reviews.map((review) => (
                   <article
                     key={review.id}
-                    className="rounded-2xl border bg-card p-5"
+                    data-spotlight
+                    className="tech-card relative rounded-2xl border bg-card p-5"
                   >
                     <div className="flex justify-between gap-3">
                       <div>

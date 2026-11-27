@@ -102,8 +102,8 @@ export default function SupportPage() {
   return (
     <main className="min-h-screen bg-muted/25">
       <StoreHeader />
-      <section className="border-b bg-[#07132f] px-5 py-14 text-white">
-        <div className="mx-auto max-w-7xl">
+      <section className="tech-surface relative border-b bg-[#07132f] px-5 py-14 text-white">
+        <div data-reveal="up" className="relative z-10 mx-auto max-w-7xl">
           <div className="grid gap-8 lg:grid-cols-[1fr_.75fr]">
             <div>
               <p className="text-xs font-bold uppercase tracking-[.2em] text-blue-300">
@@ -127,7 +127,8 @@ export default function SupportPage() {
             </div>
             <form
               onSubmit={findTicket}
-              className="rounded-3xl border border-white/10 bg-white/5 p-5"
+              data-reveal="right"
+              className="tech-frame rounded-3xl border border-white/10 bg-white/5 p-5"
             >
               <h2 className="flex items-center gap-2 font-bold">
                 <Search className="size-4" /> Tra cứu phiếu hỗ trợ
@@ -165,7 +166,7 @@ export default function SupportPage() {
         </div>
       </section>
       <div className="mx-auto grid max-w-7xl gap-7 px-5 py-10 lg:grid-cols-[.8fr_1.2fr] sm:px-8">
-        <section>
+        <section data-reveal="left">
           <p className="text-xs font-bold uppercase tracking-[.18em] text-primary">
             Câu hỏi thường gặp
           </p>
@@ -182,7 +183,7 @@ export default function SupportPage() {
           </Accordion>
         </section>
         {ticket ? (
-          <section className="h-fit rounded-3xl border bg-card p-8 text-center shadow-sm">
+          <section data-reveal="right" data-spotlight className="tech-card relative h-fit rounded-3xl border bg-card p-8 text-center shadow-sm">
             <span className="mx-auto grid size-14 place-items-center rounded-full bg-emerald-100 text-emerald-600">
               <CheckCircle2 />
             </span>
@@ -201,7 +202,9 @@ export default function SupportPage() {
         ) : (
           <form
             onSubmit={submit}
-            className="rounded-3xl border bg-card p-6 shadow-sm"
+            data-reveal="right"
+            data-spotlight
+            className="tech-card relative rounded-3xl border bg-card p-6 shadow-sm"
           >
             <div className="flex items-center gap-3">
               <span className="grid size-11 place-items-center rounded-xl bg-blue-50 text-primary">

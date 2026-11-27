@@ -71,8 +71,8 @@ export default function TrackOrderPage() {
   return (
     <main className="min-h-screen bg-muted/30">
       <StoreHeader />
-      <section className="bg-[#07132f] px-5 py-14 text-white">
-        <div className="mx-auto max-w-3xl text-center">
+      <section className="tech-surface relative bg-[#07132f] px-5 py-14 text-white">
+        <div data-reveal="scale" className="relative z-10 mx-auto max-w-3xl text-center">
           <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-blue-600">
             <Search />
           </span>
@@ -84,7 +84,7 @@ export default function TrackOrderPage() {
           </p>
           <form
             onSubmit={submit}
-            className="mx-auto mt-7 grid max-w-2xl gap-2 rounded-2xl bg-white p-2 sm:grid-cols-[1fr_1fr_auto]"
+            className="tech-frame mx-auto mt-7 grid max-w-2xl gap-2 rounded-2xl bg-white p-2 sm:grid-cols-[1fr_1fr_auto]"
           >
             <Input
               name="code"
@@ -115,7 +115,7 @@ export default function TrackOrderPage() {
       <div className="mx-auto max-w-5xl px-5 py-10 sm:px-8">
         {order ? (
           <>
-            <section className="rounded-3xl border bg-card p-6 shadow-sm sm:p-8">
+            <section data-reveal="up" data-spotlight className="tech-card relative rounded-3xl border bg-card p-6 shadow-sm sm:p-8">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-[.18em] text-primary">
@@ -148,7 +148,7 @@ export default function TrackOrderPage() {
                   return (
                     <div key={step.status} className="relative text-center">
                       <div
-                        className={`relative z-10 mx-auto grid size-10 place-items-center rounded-full ${done ? 'bg-primary text-white' : 'bg-muted text-muted-foreground'}`}
+                        className={`relative z-10 mx-auto grid size-10 place-items-center rounded-full ${done ? 'tech-chip bg-primary text-white' : 'bg-muted text-muted-foreground'}`}
                       >
                         <Icon className="size-4" />
                       </div>
@@ -168,7 +168,7 @@ export default function TrackOrderPage() {
               </div>
             </section>
             <div className="mt-6 grid gap-6 lg:grid-cols-[1.1fr_.9fr]">
-              <section className="rounded-3xl border bg-card p-6">
+              <section data-reveal="left" data-spotlight className="tech-card relative rounded-3xl border bg-card p-6">
                 <h3 className="font-bold">Sản phẩm</h3>
                 {order.items.length ? (
                   <div className="mt-4 divide-y">
@@ -198,7 +198,7 @@ export default function TrackOrderPage() {
                   </p>
                 )}
               </section>
-              <aside className="rounded-3xl border bg-card p-6">
+              <aside data-reveal="right" data-spotlight className="tech-card relative rounded-3xl border bg-card p-6">
                 <h3 className="font-bold">Giao đến</h3>
                 <p className="mt-3 text-sm">{order.shippingAddress}</p>
                 <p className="mt-1 text-sm text-muted-foreground">
@@ -216,7 +216,7 @@ export default function TrackOrderPage() {
             </div>
           </>
         ) : (
-          <section className="rounded-3xl border border-dashed bg-card py-16 text-center">
+          <section data-reveal="up" className="rounded-3xl border border-dashed bg-card py-16 text-center">
             <Gamepad2 className="mx-auto size-10 text-muted-foreground" />
             <h2 className="mt-4 text-xl font-bold">
               Theo dõi minh bạch từng bước
