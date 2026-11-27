@@ -22,7 +22,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="vi">
-      <body>{children}<ChatWidget /></body>
+      <body>
+        <div className="site-page-enter">{children}</div>
+        <ChatWidget />
+      </body>
     </html>
   );
 }

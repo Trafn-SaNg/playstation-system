@@ -48,9 +48,12 @@ export default function SupportPage() {
   const [ticket, setTicket] = useState<SupportTicket | null>(null);
   const [lookup, setLookup] = useState<SupportTicket | null>(null);
   const [error, setError] = useState('');
+  const [ticketError, setTicketError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setError('');
+    setTicketError('');
+    setSubmitting(true);
     const form = new FormData(event.currentTarget);
     const text = (key: string) => {
       const value = form.get(key);
@@ -65,16 +68,11 @@ export default function SupportPage() {
     };
     try {
       setTicket(await api.createSupportTicket(payload));
-    } catch {
-      setTicket({
-        id: 'preview',
-        code: `SP-DEMO-${Date.now().toString().slice(-5)}`,
-        ...payload,
-        priority: payload.category === 'ORDER' ? 'HIGH' : 'NORMAL',
-        status: 'OPEN',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      });
+    } catch (caught) {
+      setTicket(null);
+      setTicketError(caught instanceof Error ? caught.message : 'Không thể tạo phiếu hỗ trợ');
+    } finally {
+      setSubmitting(false);
     }
   };
   const findTicket = async (event: SyntheticEvent<HTMLFormElement>) => {
@@ -238,8 +236,9 @@ export default function SupportPage() {
                 placeholder="Mô tả chi tiết vấn đề bạn cần hỗ trợ..."
               />
             </div>
-            <Button type="submit" className="mt-5 w-full">
-              <Send /> Gửi phiếu hỗ trợ
+            {ticketError && <p role="alert" className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{ticketError}</p>}
+            <Button type="submit" disabled={submitting} className="mt-5 w-full">
+              <Send /> {submitting ? 'Đang gửi…' : 'Gửi phiếu hỗ trợ'}
             </Button>
             <p className="mt-3 flex items-center justify-center gap-2 text-[11px] text-muted-foreground">
               <ShieldQuestion className="size-3.5" /> Thông tin chỉ dùng để xử

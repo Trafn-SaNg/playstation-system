@@ -34,9 +34,11 @@ const money = new Intl.NumberFormat('vi-VN', {
 });
 
 export function ProductDetailClient({
+  requestedSlug,
   initialProduct,
   initialReviews,
 }: {
+  requestedSlug: string;
   initialProduct: Product;
   initialReviews: Review[];
 }) {
@@ -46,23 +48,32 @@ export function ProductDetailClient({
     initialProduct.variants[0]?.id ?? '',
   );
   const [message, setMessage] = useState('');
+  const [messageIsError, setMessageIsError] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const cart = useCart();
   const compare = useCompare();
   const wishlist = useWishlist();
 
   useEffect(() => {
+    let cancelled = false;
     api
-      .product(initialProduct.slug)
+      .product(requestedSlug)
       .then((data) => {
+        if (cancelled) return;
         setProduct(data);
         setVariantId(data.variants[0]?.id ?? '');
       })
-      .catch(() => undefined);
+      .catch((caught) => {
+        if (!cancelled && initialProduct.variants.length === 0) {
+          setLoadError(caught instanceof Error ? caught.message : 'Không thể tải sản phẩm');
+        }
+      });
     api
-      .reviews(initialProduct.slug)
-      .then(setReviews)
+      .reviews(requestedSlug)
+      .then((data) => { if (!cancelled) setReviews(data); })
       .catch(() => undefined);
-  }, [initialProduct.slug]);
+    return () => { cancelled = true; };
+  }, [requestedSlug, initialProduct.variants.length]);
 
   const variant = useMemo(
     () =>
@@ -70,10 +81,23 @@ export function ProductDetailClient({
       product.variants[0],
     [product, variantId],
   );
-  if (!variant) return null;
+  if (!variant) return (
+    <main className="min-h-screen bg-background">
+      <StoreHeader />
+      <section className="mx-auto grid min-h-[55vh] max-w-3xl place-items-center px-5 text-center">
+        <div className="rounded-3xl border bg-card p-10 shadow-sm">
+          <h1 className="text-2xl font-black">{loadError ? 'Không thể mở sản phẩm' : 'Đang tải sản phẩm…'}</h1>
+          <p className="mt-3 text-sm text-muted-foreground">{loadError || 'Vui lòng chờ trong giây lát.'}</p>
+          <Link href="/catalog" className="mt-6 inline-flex h-10 items-center rounded-xl bg-primary px-5 text-sm font-semibold text-white">Quay lại danh mục</Link>
+        </div>
+      </section>
+    </main>
+  );
 
   const add = () => {
+    if (variant.available < 1) return;
     cart.addItem(product, variant);
+    setMessageIsError(false);
     setMessage('Đã thêm vào giỏ hàng');
     window.setTimeout(() => setMessage(''), 1800);
   };
@@ -94,21 +118,13 @@ export function ProductDetailClient({
     try {
       const created = await api.createReview(product.slug, payload);
       setReviews((current) => [created, ...current]);
-    } catch {
-      setReviews((current) => [
-        {
-          id: `preview-${Date.now()}`,
-          customerName: payload.customerName,
-          rating: payload.rating,
-          title: payload.title,
-          comment: payload.comment,
-          verifiedPurchase: false,
-          createdAt: new Date().toISOString(),
-        },
-        ...current,
-      ]);
+    } catch (caught) {
+      setMessageIsError(true);
+      setMessage(caught instanceof Error ? caught.message : 'Không thể gửi đánh giá');
+      return;
     }
     event.currentTarget.reset();
+    setMessageIsError(false);
     setMessage('Cảm ơn bạn đã gửi đánh giá');
   };
 
@@ -266,9 +282,9 @@ export function ProductDetailClient({
                 <MessageCircle /> Chat với shop về sản phẩm này
               </Button>
               {message && (
-                <p className="mt-3 text-sm font-medium text-emerald-600">
-                  ✓ {message}
-                </p>
+                <output className={`mt-3 block text-sm font-medium ${messageIsError ? 'text-rose-600' : 'text-emerald-600'}`}>
+                  {messageIsError ? '!' : '✓'} {message}
+                </output>
               )}
               {compare.has(product.id) && (
                 <Link

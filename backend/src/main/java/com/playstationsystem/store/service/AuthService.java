@@ -3,7 +3,6 @@ package com.playstationsystem.store.service;
 import static com.playstationsystem.store.dto.ApiDtos.LoginRequest;
 import static com.playstationsystem.store.dto.ApiDtos.LoginResponse;
 import static com.playstationsystem.store.dto.ApiDtos.RegisterRequest;
-import static com.playstationsystem.store.dto.ApiDtos.AdminRegisterRequest;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -28,16 +27,13 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtEncoder jwtEncoder;
     private final long expirationMinutes;
-    private final String adminInviteCode;
 
     public AuthService(UserRepository users, PasswordEncoder passwordEncoder, JwtEncoder jwtEncoder,
-                       @Value("${app.jwt-expiration-minutes}") long expirationMinutes,
-                       @Value("${app.admin-invite-code}") String adminInviteCode) {
+                       @Value("${app.jwt-expiration-minutes}") long expirationMinutes) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.jwtEncoder = jwtEncoder;
         this.expirationMinutes = expirationMinutes;
-        this.adminInviteCode = adminInviteCode;
     }
 
     public LoginResponse login(LoginRequest request) {
@@ -57,19 +53,6 @@ public class AuthService {
                 .password(passwordEncoder.encode(request.password())).fullName(request.fullName().trim())
                 .phone(request.phone().trim()).roles(Set.of("CUSTOMER")).loyaltyPoints(100)
                 .customerTier(User.CustomerTier.MEMBER).active(true).createdAt(Instant.now()).build());
-        return issueToken(user);
-    }
-
-    public LoginResponse registerAdmin(AdminRegisterRequest request) {
-        if (!adminInviteCode.equals(request.inviteCode())) {
-            throw new BusinessException(HttpStatus.FORBIDDEN, "Mã mời quản trị không hợp lệ");
-        }
-        if (users.findByEmailIgnoreCase(request.email()).isPresent()) {
-            throw new BusinessException(HttpStatus.CONFLICT, "Email đã được sử dụng");
-        }
-        User user = users.save(User.builder().email(request.email().trim().toLowerCase())
-                .password(passwordEncoder.encode(request.password())).fullName(request.fullName().trim())
-                .roles(Set.of("ADMIN")).active(true).createdAt(Instant.now()).build());
         return issueToken(user);
     }
 

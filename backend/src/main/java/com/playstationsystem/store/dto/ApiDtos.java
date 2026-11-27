@@ -23,8 +23,6 @@ public final class ApiDtos {
     public record LoginResponse(String accessToken, long expiresIn, String fullName, List<String> roles) {}
     public record RegisterRequest(@NotBlank String fullName, @Email @NotBlank String email,
                                   @Size(min = 8) String password, @NotBlank String phone) {}
-    public record AdminRegisterRequest(@NotBlank String fullName, @Email @NotBlank String email,
-                                       @Size(min = 8) String password, @NotBlank String inviteCode) {}
     public record ProfileUpdateRequest(@NotBlank String fullName, @NotBlank String phone,
                                        List<@NotBlank String> addresses) {}
     public record UserView(String id, String email, String fullName, String phone, List<String> addresses,

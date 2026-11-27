@@ -34,6 +34,7 @@ export default function WarrantyPage() {
   const [serial, setSerial] = useState<SerialNumber | null>(null);
   const [claim, setClaim] = useState<WarrantyClaim | null>(null);
   const [error, setError] = useState('');
+  const [claimError, setClaimError] = useState('');
   const [busy, setBusy] = useState(false);
   const lookup = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -57,7 +58,7 @@ export default function WarrantyPage() {
     event.preventDefault();
     if (!serial) return;
     setBusy(true);
-    setError('');
+    setClaimError('');
     const form = new FormData(event.currentTarget);
     const text = (key: string) => {
       const value = form.get(key);
@@ -73,15 +74,9 @@ export default function WarrantyPage() {
     };
     try {
       setClaim(await api.createWarrantyClaim(payload));
-    } catch {
-      setClaim({
-        id: 'claim-preview',
-        code: `WR-DEMO-${Date.now().toString().slice(-5)}`,
-        ...payload,
-        status: 'RECEIVED',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      });
+    } catch (caught) {
+      setClaim(null);
+      setClaimError(caught instanceof Error ? caught.message : 'Không thể gửi yêu cầu bảo hành');
     } finally {
       setBusy(false);
     }
@@ -255,6 +250,7 @@ export default function WarrantyPage() {
               <Button type="submit" disabled={!valid || busy} className="mt-5 w-full">
                 <ClipboardPlus /> Gửi yêu cầu bảo hành
               </Button>
+              {claimError && <p role="alert" className="mt-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{claimError}</p>}
             </form>
           </div>
         ) : (

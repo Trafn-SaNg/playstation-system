@@ -61,7 +61,7 @@ export default function Home() {
       <StoreHeader cartCount={cart.itemCount} wishlistCount={wishlist.items.length} />
 
       <section className="mx-auto max-w-7xl px-5 pb-10 pt-6 sm:px-8 sm:pt-8">
-        <div className="relative isolate overflow-hidden rounded-[2rem] bg-[#07132f] px-7 py-12 text-white shadow-[0_28px_80px_rgba(7,19,47,.18)] sm:px-12 lg:min-h-[470px] lg:px-16 lg:py-16">
+        <div className="group relative isolate overflow-hidden rounded-[2rem] bg-[#07132f] px-7 py-12 text-white shadow-[0_28px_80px_rgba(7,19,47,.18)] sm:px-12 lg:min-h-[470px] lg:px-16 lg:py-16">
           <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_80%_28%,rgba(40,125,255,.32),transparent_26%),radial-gradient(circle_at_65%_90%,rgba(18,62,143,.45),transparent_38%)]" />
           <div className="relative z-10 max-w-xl">
             <Badge className="mb-6 h-7 border border-blue-300/20 bg-blue-400/15 px-3 text-blue-100"><Sparkles /> PlayStation 5 Slim • Thế hệ mới</Badge>
@@ -78,7 +78,7 @@ export default function Home() {
           </div>
           <div className="relative mt-10 min-h-64 lg:absolute lg:inset-y-0 lg:right-2 lg:mt-0 lg:w-[47%]">
             <div className="absolute inset-5 rounded-full bg-blue-400/20 blur-3xl" />
-            <Image unoptimized width={800} height={800} className="relative mx-auto h-full max-h-[390px] w-full object-contain drop-shadow-[0_25px_36px_rgba(0,0,0,.32)]" src="https://bestpricegh.com/cdn/shop/files/PS5-Disc-Slim-New-Hero-1_1024x.png?v=1738953163" alt="Máy PlayStation 5 Slim màu trắng" />
+            <Image unoptimized width={800} height={800} preload className="relative mx-auto h-full max-h-[390px] w-full object-contain drop-shadow-[0_25px_36px_rgba(0,0,0,.32)] transition-transform duration-700 ease-out group-hover:scale-[1.04] group-hover:-rotate-1" src="/products/console.svg" alt="Máy PlayStation 5 Slim màu trắng" />
           </div>
         </div>
       </section>

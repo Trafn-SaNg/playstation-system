@@ -55,7 +55,13 @@ public class OrderService {
             for (var line : request.items()) {
                 ProductVariant variant = variants.findById(line.variantId())
                         .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Biến thể sản phẩm không tồn tại"));
+                if (variant.isArchived()) {
+                    throw new BusinessException(HttpStatus.CONFLICT, "Biến thể sản phẩm đã ngừng kinh doanh");
+                }
                 Product product = productService.getEntity(variant.getProductId());
+                if (!product.isActive()) {
+                    throw new BusinessException(HttpStatus.CONFLICT, "Sản phẩm đã ngừng kinh doanh");
+                }
                 inventoryService.reserve(variant.getSku(), line.quantity(), code);
                 reserved.add(new ReservedItem(variant.getSku(), line.quantity()));
                 BigDecimal lineTotal = variant.getPrice().multiply(BigDecimal.valueOf(line.quantity()));
@@ -89,8 +95,8 @@ public class OrderService {
         }
     }
 
-    public Order findByCode(String code) {
-        return orders.findByCode(code)
+    public Order findByCode(String code, String email) {
+        return orders.findByCodeAndEmailIgnoreCase(code.trim().toUpperCase(), email.trim())
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng"));
     }
 

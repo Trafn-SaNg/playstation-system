@@ -26,4 +26,5 @@ public class ProductVariant {
     private BigDecimal compareAtPrice;
     private int lowStockThreshold;
     private boolean serialTracked;
+    private boolean archived;
 }

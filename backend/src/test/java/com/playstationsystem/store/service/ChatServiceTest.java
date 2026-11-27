@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.mongodb.core.MongoTemplate;
 import com.playstationsystem.store.exception.BusinessException;
 import com.playstationsystem.store.model.ChatConversation;
 import com.playstationsystem.store.model.User;
@@ -26,11 +27,12 @@ import com.playstationsystem.store.repository.UserRepository;
 class ChatServiceTest {
     @Mock ChatConversationRepository conversations;
     @Mock UserRepository users;
+    @Mock MongoTemplate mongo;
     private ChatService service;
 
     @BeforeEach
     void setup() {
-        service = new ChatService(conversations, users);
+        service = new ChatService(conversations, users, mongo);
     }
 
     @Test

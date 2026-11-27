@@ -3,7 +3,6 @@ package com.playstationsystem.store.controller;
 import static com.playstationsystem.store.dto.ApiDtos.LoginRequest;
 import static com.playstationsystem.store.dto.ApiDtos.LoginResponse;
 import static com.playstationsystem.store.dto.ApiDtos.RegisterRequest;
-import static com.playstationsystem.store.dto.ApiDtos.AdminRegisterRequest;
 
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -31,8 +30,4 @@ public class AuthController {
         return authService.register(request);
     }
 
-    @PostMapping("/register-admin")
-    public LoginResponse registerAdmin(@Valid @RequestBody AdminRegisterRequest request) {
-        return authService.registerAdmin(request);
-    }
 }

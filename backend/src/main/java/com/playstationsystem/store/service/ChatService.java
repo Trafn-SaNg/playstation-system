@@ -7,8 +7,14 @@ import static com.playstationsystem.store.dto.ApiDtos.ChatStatusRequest;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 import com.playstationsystem.store.exception.BusinessException;
 import com.playstationsystem.store.model.ChatConversation;
@@ -23,10 +29,12 @@ import com.playstationsystem.store.repository.UserRepository;
 public class ChatService {
     private final ChatConversationRepository conversations;
     private final UserRepository users;
+    private final MongoTemplate mongo;
 
-    public ChatService(ChatConversationRepository conversations, UserRepository users) {
+    public ChatService(ChatConversationRepository conversations, UserRepository users, MongoTemplate mongo) {
         this.conversations = conversations;
         this.users = users;
+        this.mongo = mongo;
     }
 
     public List<ChatConversation> customerConversations(String email) {
@@ -52,45 +60,48 @@ public class ChatService {
     }
 
     public ChatConversation customerReply(String id, String email, ChatMessageRequest request) {
-        ChatConversation conversation = owned(id, email);
-        if (conversation.getStatus() == ConversationStatus.CLOSED) {
-            conversation.setStatus(ConversationStatus.OPEN);
-        }
+        owned(id, email);
         User customer = customer(email);
-        append(conversation, SenderRole.CUSTOMER, customer.getFullName(), request.message());
-        conversation.setUnreadForAdmin(conversation.getUnreadForAdmin() + 1);
-        conversation.setUnreadForCustomer(0);
-        return conversations.save(conversation);
+        Instant now = Instant.now();
+        Update update = new Update()
+                .set("status", ConversationStatus.OPEN)
+                .push("messages", message(SenderRole.CUSTOMER, customer.getFullName(), request.message(), now))
+                .inc("unreadForAdmin", 1)
+                .set("unreadForCustomer", 0)
+                .set("lastMessageAt", now)
+                .set("updatedAt", now);
+        return atomicUpdate(ownedQuery(id, email), update, id);
     }
 
     public ChatConversation adminReply(String id, String adminName, ChatMessageRequest request) {
-        ChatConversation conversation = find(id);
-        conversation.setStatus(ConversationStatus.OPEN);
-        append(conversation, SenderRole.ADMIN, adminName, request.message());
-        conversation.setUnreadForCustomer(conversation.getUnreadForCustomer() + 1);
-        conversation.setUnreadForAdmin(0);
-        return conversations.save(conversation);
+        find(id);
+        Instant now = Instant.now();
+        Update update = new Update()
+                .set("status", ConversationStatus.OPEN)
+                .push("messages", message(SenderRole.ADMIN, adminName, request.message(), now))
+                .inc("unreadForCustomer", 1)
+                .set("unreadForAdmin", 0)
+                .set("lastMessageAt", now)
+                .set("updatedAt", now);
+        return atomicUpdate(Query.query(Criteria.where("_id").is(id)), update, id);
     }
 
     public ChatConversation customerRead(String id, String email) {
-        ChatConversation conversation = owned(id, email);
-        conversation.setUnreadForCustomer(0);
-        conversation.setUpdatedAt(Instant.now());
-        return conversations.save(conversation);
+        owned(id, email);
+        Update update = new Update().set("unreadForCustomer", 0).set("updatedAt", Instant.now());
+        return atomicUpdate(ownedQuery(id, email), update, id);
     }
 
     public ChatConversation adminRead(String id) {
-        ChatConversation conversation = find(id);
-        conversation.setUnreadForAdmin(0);
-        conversation.setUpdatedAt(Instant.now());
-        return conversations.save(conversation);
+        find(id);
+        Update update = new Update().set("unreadForAdmin", 0).set("updatedAt", Instant.now());
+        return atomicUpdate(Query.query(Criteria.where("_id").is(id)), update, id);
     }
 
     public ChatConversation updateStatus(String id, ChatStatusRequest request) {
-        ChatConversation conversation = find(id);
-        conversation.setStatus(request.status());
-        conversation.setUpdatedAt(Instant.now());
-        return conversations.save(conversation);
+        find(id);
+        Update update = new Update().set("status", request.status()).set("updatedAt", Instant.now());
+        return atomicUpdate(Query.query(Criteria.where("_id").is(id)), update, id);
     }
 
     private ChatConversation owned(String id, String email) {
@@ -111,12 +122,18 @@ public class ChatService {
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy tài khoản"));
     }
 
-    private void append(ChatConversation conversation, SenderRole role, String senderName, String body) {
-        Instant now = Instant.now();
-        if (conversation.getMessages() == null) conversation.setMessages(new ArrayList<>());
-        conversation.getMessages().add(message(role, senderName, body, now));
-        conversation.setLastMessageAt(now);
-        conversation.setUpdatedAt(now);
+    private Query ownedQuery(String id, String email) {
+        String exactEmail = "^" + Pattern.quote(email) + "$";
+        return Query.query(Criteria.where("_id").is(id).and("customerEmail").regex(exactEmail, "i"));
+    }
+
+    private ChatConversation atomicUpdate(Query query, Update update, String id) {
+        ChatConversation updated = mongo.findAndModify(query, update,
+                FindAndModifyOptions.options().returnNew(true), ChatConversation.class);
+        if (updated == null) {
+            throw new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy hội thoại");
+        }
+        return updated;
     }
 
     private ChatMessage message(SenderRole role, String senderName, String body, Instant createdAt) {

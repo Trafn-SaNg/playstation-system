@@ -39,13 +39,15 @@ export function ChatWidget() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
+  const loadingChatsRef = useRef(false);
 
   const active = conversations.find((item) => item.id === activeId);
   const unread = conversations.reduce((total, item) => total + item.unreadForCustomer, 0);
   const isCustomer = session?.roles.includes('CUSTOMER') ?? false;
 
   const loadChats = async (auth: AuthSession, quiet = false) => {
-    if (!auth.roles.includes('CUSTOMER')) return;
+    if (!auth.roles.includes('CUSTOMER') || loadingChatsRef.current) return;
+    loadingChatsRef.current = true;
     if (!quiet) setLoading(true);
     try {
       const data = await api.customerChats(auth.accessToken);
@@ -54,6 +56,7 @@ export function ChatWidget() {
     } catch (caught) {
       if (!quiet) setError(caught instanceof Error ? caught.message : 'Không thể tải hội thoại');
     } finally {
+      loadingChatsRef.current = false;
       if (!quiet) setLoading(false);
     }
   };
@@ -76,9 +79,16 @@ export function ChatWidget() {
 
   useEffect(() => {
     if (!session || !isCustomer) return;
-    const timer = window.setInterval(() => void loadChats(session, true), 5000);
-    return () => window.clearInterval(timer);
-  }, [session, isCustomer]);
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') void loadChats(session, true);
+    };
+    const timer = window.setInterval(refreshWhenVisible, open ? 5_000 : 12_000);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
+  }, [session, isCustomer, open]);
 
   useEffect(() => {
     const handleOpen = (event: Event) => {
@@ -106,7 +116,8 @@ export function ChatWidget() {
   }, [open, active?.id, active?.unreadForCustomer, session]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    endRef.current?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
   }, [active?.messages.length, open]);
 
   const suggestions = useMemo(() => context
@@ -143,7 +154,7 @@ export function ChatWidget() {
   return (
     <div className="fixed bottom-5 right-5 z-[120] sm:bottom-7 sm:right-7">
       {open && (
-        <section className="mb-3 flex h-[min(650px,calc(100vh-7rem))] w-[calc(100vw-2.5rem)] max-w-[390px] flex-col overflow-hidden rounded-3xl border bg-background shadow-2xl" aria-label="Chat với PlayStation System">
+        <section className="chat-panel-enter mb-3 flex h-[min(650px,calc(100vh-7rem))] w-[calc(100vw-2.5rem)] max-w-[390px] flex-col overflow-hidden rounded-3xl border bg-background shadow-2xl" aria-label="Chat với PlayStation System">
           <header className="flex items-center gap-3 bg-[#07132f] px-4 py-3.5 text-white">
             {(active || context) && <button type="button" onClick={() => { setActiveId(''); setContext(null); }} className="grid size-8 place-items-center rounded-lg hover:bg-white/10" aria-label="Quay lại danh sách"><ArrowLeft className="size-4" /></button>}
             <span className="grid size-9 place-items-center rounded-xl bg-blue-600"><Headphones className="size-5" /></span>
@@ -159,7 +170,7 @@ export function ChatWidget() {
             <>
               {active.productName && <ProductContext name={active.productName} image={active.productImageUrl} slug={active.productSlug} />}
               <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50 p-4">
-                {active.messages.map((message) => <div key={message.id} className={`flex ${message.senderRole === 'CUSTOMER' ? 'justify-end' : 'justify-start'}`}><div className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-sm ${message.senderRole === 'CUSTOMER' ? 'rounded-br-md bg-primary text-white' : 'rounded-bl-md border bg-white'}`}><p className="leading-5">{message.body}</p><p className={`mt-1 text-[10px] ${message.senderRole === 'CUSTOMER' ? 'text-blue-100' : 'text-muted-foreground'}`}>{message.senderRole === 'ADMIN' ? `${message.senderName} · ` : ''}{time(message.createdAt)}</p></div></div>)}
+                {active.messages.map((message) => <div key={message.id} className={`message-enter flex ${message.senderRole === 'CUSTOMER' ? 'justify-end' : 'justify-start'}`}><div className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-sm shadow-sm ${message.senderRole === 'CUSTOMER' ? 'rounded-br-md bg-primary text-white' : 'rounded-bl-md border bg-white'}`}><p className="leading-5">{message.body}</p><p className={`mt-1 text-[10px] ${message.senderRole === 'CUSTOMER' ? 'text-blue-100' : 'text-muted-foreground'}`}>{message.senderRole === 'ADMIN' ? `${message.senderName} · ` : ''}{time(message.createdAt)}</p></div></div>)}
                 <div ref={endRef} />
               </div>
               <ChatComposer draft={draft} setDraft={setDraft} submit={submit} sending={sending} error={error} />
@@ -173,15 +184,15 @@ export function ChatWidget() {
           ) : (
             <div className="flex-1 overflow-y-auto p-4">
               <div className="rounded-2xl bg-blue-50 p-4"><h2 className="font-bold text-[#07132f]">PlayStation System xin chào!</h2><p className="mt-1 text-sm leading-5 text-muted-foreground">Chọn hội thoại cũ hoặc gửi câu hỏi mới cho cửa hàng.</p></div>
-              <button type="button" onClick={() => { setContext(null); setActiveId('new'); }} className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-dashed border-primary/40 p-4 text-left hover:bg-blue-50"><span className="grid size-10 place-items-center rounded-xl bg-primary text-white"><MessageCircle className="size-5" /></span><span><strong className="block text-sm">Bắt đầu hội thoại mới</strong><span className="text-xs text-muted-foreground">Tư vấn sản phẩm, đơn hàng, bảo hành</span></span></button>
+              <button type="button" onClick={() => { setContext(null); setActiveId('new'); }} className="motion-lift mt-3 flex w-full items-center gap-3 rounded-2xl border border-dashed border-primary/40 p-4 text-left hover:bg-blue-50"><span className="grid size-10 place-items-center rounded-xl bg-primary text-white"><MessageCircle className="size-5" /></span><span><strong className="block text-sm">Bắt đầu hội thoại mới</strong><span className="text-xs text-muted-foreground">Tư vấn sản phẩm, đơn hàng, bảo hành</span></span></button>
               {activeId === 'new' && <div className="mt-4"><SuggestionList items={suggestions} onPick={setDraft} /><ChatComposer draft={draft} setDraft={setDraft} submit={submit} sending={sending} error={error} compact /></div>}
               <p className="mb-2 mt-5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Hội thoại gần đây</p>
-              {loading ? <p className="py-8 text-center text-sm text-muted-foreground">Đang tải hội thoại...</p> : conversations.length ? conversations.map((item) => <button key={item.id} type="button" onClick={() => { setActiveId(item.id); setContext(null); }} className="mb-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left hover:border-primary/40 hover:bg-blue-50"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100"><PackageSearch className="size-4 text-primary" /></span><span className="min-w-0 flex-1"><strong className="block truncate text-sm">{item.productName || 'Tư vấn chung'}</strong><span className="block truncate text-xs text-muted-foreground">{item.messages.at(-1)?.body}</span></span>{item.unreadForCustomer > 0 && <span className="grid size-5 place-items-center rounded-full bg-rose-500 text-[10px] font-bold text-white">{item.unreadForCustomer}</span>}</button>) : <p className="py-6 text-center text-sm text-muted-foreground">Chưa có hội thoại nào.</p>}
+              {loading ? <p className="py-8 text-center text-sm text-muted-foreground">Đang tải hội thoại...</p> : conversations.length ? conversations.map((item) => <button key={item.id} type="button" onClick={() => { setActiveId(item.id); setContext(null); }} className="motion-lift mb-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left hover:border-primary/40 hover:bg-blue-50"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100"><PackageSearch className="size-4 text-primary" /></span><span className="min-w-0 flex-1"><strong className="block truncate text-sm">{item.productName || 'Tư vấn chung'}</strong><span className="block truncate text-xs text-muted-foreground">{item.messages.at(-1)?.body}</span></span>{item.unreadForCustomer > 0 && <span className="grid size-5 place-items-center rounded-full bg-rose-500 text-[10px] font-bold text-white">{item.unreadForCustomer}</span>}</button>) : <p className="py-6 text-center text-sm text-muted-foreground">Chưa có hội thoại nào.</p>}
             </div>
           )}
         </section>
       )}
-      <button type="button" onClick={() => { setOpen((value) => !value); if (!open) { setContext(null); setActiveId(''); } }} className="ml-auto flex h-14 items-center gap-2 rounded-full bg-primary px-5 font-semibold text-white shadow-xl transition hover:-translate-y-0.5 hover:bg-primary/90" aria-expanded={open} aria-label="Chat với cửa hàng"><MessageCircle className="size-5" /><span className="hidden sm:inline">Chat với shop</span>{unread > 0 && <span className="grid size-5 place-items-center rounded-full bg-rose-500 text-[10px] font-bold">{unread > 9 ? '9+' : unread}</span>}</button>
+      <button type="button" onClick={() => { setOpen((value) => !value); if (!open) { setContext(null); setActiveId(''); } }} className={`ml-auto flex h-14 items-center gap-2 rounded-full bg-primary px-5 font-semibold text-white shadow-xl transition hover:-translate-y-0.5 hover:bg-primary/90 ${open ? '' : 'motion-glow'}`} aria-expanded={open} aria-label="Chat với cửa hàng"><MessageCircle className="size-5" /><span className="hidden sm:inline">Chat với shop</span>{unread > 0 && <span className="grid size-5 place-items-center rounded-full bg-rose-500 text-[10px] font-bold">{unread > 9 ? '9+' : unread}</span>}</button>
     </div>
   );
 }

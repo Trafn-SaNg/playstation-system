@@ -8,6 +8,7 @@ import com.playstationsystem.store.model.Order;
 
 public interface OrderRepository extends MongoRepository<Order, String> {
     Optional<Order> findByCode(String code);
+    Optional<Order> findByCodeAndEmailIgnoreCase(String code, String email);
     List<Order> findAllByOrderByCreatedAtDesc();
     long countByStatus(Order.OrderStatus status);
     boolean existsByEmailIgnoreCaseAndItemsProductIdAndStatusIn(

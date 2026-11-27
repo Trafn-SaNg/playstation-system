@@ -28,7 +28,7 @@ import {
   TrendingUp,
   Users,
 } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import {
   clearAuthSession,
   readAuthSession,
@@ -151,22 +151,9 @@ export default function AdminPage() {
   const [restoring, setRestoring] = useState(true);
 
   const loadAdminData = async (accessToken: string) => {
-    const [
-      dashboardData,
-      inventoryData,
-      orderData,
-      productData,
-      serialData,
-      supplierData,
-      purchaseData,
-      customerData,
-      claimData,
-      ticketData,
-      reviewData,
-      chatData,
-      analyticsData,
-    ] = await Promise.all([
-      api.dashboard(accessToken),
+    const dashboardData = await api.dashboard(accessToken);
+    setDashboard(dashboardData);
+    const results = await Promise.allSettled([
       api.inventory(accessToken),
       api.orders(accessToken),
       api.adminProducts(accessToken),
@@ -180,19 +167,23 @@ export default function AdminPage() {
       api.adminChats(accessToken),
       api.analytics(accessToken, 30),
     ]);
-    setDashboard(dashboardData);
-    setInventory(inventoryData);
-    setOrders(orderData);
-    setProducts(productData);
-    setSerials(serialData);
-    setSuppliers(supplierData);
-    setPurchaseOrders(purchaseData);
-    setCustomers(customerData);
-    setWarrantyClaims(claimData);
-    setSupportTickets(ticketData);
-    setReviews(reviewData);
-    setChats(chatData);
-    setAnalytics(analyticsData);
+    const [inventoryResult, orderResult, productResult, serialResult, supplierResult,
+      purchaseResult, customerResult, claimResult, ticketResult, reviewResult,
+      chatResult, analyticsResult] = results;
+    if (inventoryResult.status === 'fulfilled') setInventory(inventoryResult.value);
+    if (orderResult.status === 'fulfilled') setOrders(orderResult.value);
+    if (productResult.status === 'fulfilled') setProducts(productResult.value);
+    if (serialResult.status === 'fulfilled') setSerials(serialResult.value);
+    if (supplierResult.status === 'fulfilled') setSuppliers(supplierResult.value);
+    if (purchaseResult.status === 'fulfilled') setPurchaseOrders(purchaseResult.value);
+    if (customerResult.status === 'fulfilled') setCustomers(customerResult.value);
+    if (claimResult.status === 'fulfilled') setWarrantyClaims(claimResult.value);
+    if (ticketResult.status === 'fulfilled') setSupportTickets(ticketResult.value);
+    if (reviewResult.status === 'fulfilled') setReviews(reviewResult.value);
+    if (chatResult.status === 'fulfilled') setChats(chatResult.value);
+    if (analyticsResult.status === 'fulfilled') setAnalytics(analyticsResult.value);
+    const failed = results.filter((result) => result.status === 'rejected').length;
+    if (failed > 0) setError(`${failed} nhóm dữ liệu tạm thời chưa tải được. Bạn có thể thử lại sau.`);
   };
 
   useEffect(() => {
@@ -207,16 +198,19 @@ export default function AdminPage() {
 
     let cancelled = false;
     const frame = requestAnimationFrame(() => {
+      setToken(session.accessToken);
+      setAdminName(session.fullName);
       loadAdminData(session.accessToken)
-        .then(() => {
-          if (cancelled) return;
-          setToken(session.accessToken);
-          setAdminName(session.fullName);
-        })
-        .catch(() => {
-          clearAuthSession();
-          if (!cancelled)
-            setError('Phiên quản trị đã hết hạn. Vui lòng đăng nhập lại.');
+        .catch((caught) => {
+          if (caught instanceof ApiError && (caught.status === 401 || caught.status === 403)) {
+            clearAuthSession();
+            if (!cancelled) {
+              setToken('');
+              setError('Phiên quản trị đã hết hạn. Vui lòng đăng nhập lại.');
+            }
+          } else if (!cancelled) {
+            setError(caught instanceof Error ? caught.message : 'Không thể tải dữ liệu quản trị');
+          }
         })
         .finally(() => {
           if (!cancelled) setRestoring(false);
@@ -231,11 +225,18 @@ export default function AdminPage() {
 
   useEffect(() => {
     if (!token) return;
-    const timer = window.setInterval(() => {
-      void api.adminChats(token).then(setChats).catch(() => undefined);
-    }, 5000);
-    return () => window.clearInterval(timer);
-  }, [token]);
+    const refreshChats = () => {
+      if (document.visibilityState === 'visible') {
+        void api.adminChats(token).then(setChats).catch(() => undefined);
+      }
+    };
+    const timer = window.setInterval(refreshChats, page === 'chats' ? 5_000 : 15_000);
+    document.addEventListener('visibilitychange', refreshChats);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshChats);
+    };
+  }, [token, page]);
 
   const replyChat = async (conversation: ChatConversation, message: string) => {
     try {
@@ -1300,7 +1301,7 @@ function ProductEditor({ product, onSave, onCancel }: { product: Product | null;
         <Input name="compareAtPrice" type="number" min="0" defaultValue={first?.compareAtPrice || ''} placeholder="Giá niêm yết" />
         <Input required={!product} disabled={Boolean(product)} name="stock" type="number" min="0" defaultValue={first?.available ?? 0} placeholder={product ? 'Tồn kho quản lý tại mục Tồn kho' : 'Tồn đầu kỳ'} />
         <Input required name="lowStockThreshold" type="number" min="0" defaultValue={first?.lowStockThreshold ?? 5} placeholder="Ngưỡng sắp hết" />
-        <Input required name="imageUrl" type="url" defaultValue={product?.imageUrl} placeholder="URL hình ảnh" className="md:col-span-2" />
+        <Input required name="imageUrl" type="text" defaultValue={product?.imageUrl} placeholder="URL hoặc đường dẫn /products/..." className="md:col-span-2" />
         <textarea required name="description" rows={4} defaultValue={product?.description} placeholder="Mô tả sản phẩm" className="rounded-lg border bg-white px-3 py-2 text-sm md:col-span-2 xl:col-span-4" />
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="featured" defaultChecked={product?.featured} /> Sản phẩm nổi bật</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="serialTracked" defaultChecked={first?.serialTracked} /> Quản lý serial</label>

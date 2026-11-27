@@ -1,6 +1,6 @@
 'use client';
 
-import { type SyntheticEvent, useState } from 'react';
+import { type SyntheticEvent, useEffect, useState } from 'react';
 import Link from '@/components/app-link';
 import {
   Check,
@@ -16,7 +16,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { api } from '@/lib/api';
-import { demoOrders } from '@/lib/demo-data';
 import type { Order, OrderStatus } from '@/lib/types';
 
 const money = new Intl.NumberFormat('vi-VN', {
@@ -39,23 +38,26 @@ export default function TrackOrderPage() {
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState('');
+  const [email, setEmail] = useState('');
+
+  useEffect(() => {
+    const queryCode = new URLSearchParams(window.location.search).get('code');
+    const frame = window.requestAnimationFrame(() => {
+      if (queryCode) setCode(queryCode.trim().toUpperCase());
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
+
   const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
     setBusy(true);
     setError('');
-    const value = new FormData(event.currentTarget).get('code');
-    const code = (typeof value === 'string' ? value : '').trim().toUpperCase();
     try {
-      setOrder(await api.order(code));
-    } catch {
-      const demo = demoOrders.find((item) => item.code === code);
-      if (demo) setOrder(demo);
-      else {
-        setOrder(null);
-        setError(
-          'Không tìm thấy đơn hàng. Kiểm tra lại mã hoặc thử mã PS260902100501.',
-        );
-      }
+      setOrder(await api.order(code.trim().toUpperCase(), email.trim()));
+    } catch (caught) {
+      setOrder(null);
+      setError(caught instanceof Error ? caught.message : 'Không thể tra cứu đơn hàng');
     } finally {
       setBusy(false);
     }
@@ -78,17 +80,30 @@ export default function TrackOrderPage() {
             Đơn hàng của bạn đang ở đâu?
           </h1>
           <p className="mt-3 text-blue-100/70">
-            Nhập mã đơn để xem tiến trình xử lý, vận chuyển và serial bảo hành.
+            Nhập mã đơn và email đặt hàng để xem tiến trình xử lý, vận chuyển và serial bảo hành.
           </p>
           <form
             onSubmit={submit}
-            className="mx-auto mt-7 flex max-w-xl gap-2 rounded-2xl bg-white p-2"
+            className="mx-auto mt-7 grid max-w-2xl gap-2 rounded-2xl bg-white p-2 sm:grid-cols-[1fr_1fr_auto]"
           >
             <Input
               name="code"
               required
+              aria-label="Mã đơn hàng"
+              value={code}
+              onChange={(event) => setCode(event.target.value.toUpperCase())}
               className="h-11 border-0 bg-transparent text-[#12213d] shadow-none"
               placeholder="Ví dụ: PS260902100501"
+            />
+            <Input
+              name="email"
+              required
+              type="email"
+              aria-label="Email đặt hàng"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              className="h-11 border-0 bg-transparent text-[#12213d] shadow-none"
+              placeholder="Email đặt hàng"
             />
             <Button type="submit" disabled={busy} className="h-11 px-6">
               {busy ? 'Đang tìm...' : 'Tra cứu'}

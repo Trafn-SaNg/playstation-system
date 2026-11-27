@@ -39,7 +39,7 @@ class OrderServiceTest {
 
     @Test
     void createUsesServerPriceAndReservesStock() {
-        Product product = Product.builder().id("p1").name("PS5 Slim").imageUrl("image").build();
+        Product product = Product.builder().id("p1").name("PS5 Slim").imageUrl("image").active(true).build();
         ProductVariant variant = ProductVariant.builder().id("v1").productId("p1").sku("PS5-SLIM")
                 .name("Standard").price(new BigDecimal("13990000")).build();
         when(variants.findById("v1")).thenReturn(Optional.of(variant));
@@ -64,6 +64,17 @@ class OrderServiceTest {
         assertThatThrownBy(() -> service.updateStatus("o1", Order.OrderStatus.SHIPPING))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("Không thể chuyển đơn");
+    }
+
+    @Test
+    void publicOrderLookupRequiresMatchingEmail() {
+        Order order = Order.builder().id("o1").code("PS01").email("buyer@example.com").build();
+        when(orders.findByCodeAndEmailIgnoreCase("PS01", "buyer@example.com")).thenReturn(Optional.of(order));
+
+        assertThat(service.findByCode("ps01", "buyer@example.com")).isSameAs(order);
+        assertThatThrownBy(() -> service.findByCode("PS01", "other@example.com"))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("Không tìm thấy");
     }
 
     @Test

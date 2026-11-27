@@ -23,7 +23,6 @@ services:
       MONGODB_URI: mongodb://mongodb:27017/playstation_system
       CORS_ORIGINS: http://localhost:3000
       JWT_SECRET: ${JWT_SECRET:-change-this-secret-before-production-at-least-32-characters}
-      ADMIN_INVITE_CODE: ${ADMIN_INVITE_CODE:-PLAYSTATION-SYSTEM-ADMIN-2026}
     ports:
       - "8080:8080"
     depends_on:

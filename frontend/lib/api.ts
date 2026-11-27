@@ -2,6 +2,13 @@ import type { AdminAnalytics, AdminReview, ChatConversation, Coupon, CouponQuote
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080/api';
 
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
@@ -23,7 +30,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const message = body && typeof body === 'object' && 'message' in body && typeof body.message === 'string'
       ? body.message
       : 'Yêu cầu thất bại';
-    throw new Error(message);
+    throw new ApiError(message, response.status);
   }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
@@ -35,12 +42,11 @@ export const api = {
   reviews: (slug: string) => request<Review[]>(`/products/${slug}/reviews`),
   createReview: (slug: string, payload: unknown) => request<Review>(`/products/${slug}/reviews`, { method: 'POST', body: JSON.stringify(payload) }),
   createOrder: (payload: unknown) => request<Order>('/orders', { method: 'POST', body: JSON.stringify(payload) }),
-  order: (code: string) => request<Order>(`/orders/${encodeURIComponent(code)}`),
+  order: (code: string, email: string) => request<Order>(`/orders/${encodeURIComponent(code)}?email=${encodeURIComponent(email)}`),
   validateCoupon: (code: string, subtotal: number) => request<CouponQuote>('/coupons/validate', { method: 'POST', body: JSON.stringify({ code, subtotal }) }),
   coupons: () => request<Coupon[]>('/coupons'),
   login: (email: string, password: string) => request<{ accessToken: string; fullName: string; roles: string[] }>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
   register: (payload: { fullName: string; email: string; password: string; phone: string }) => request<{ accessToken: string; fullName: string; roles: string[] }>('/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
-  registerAdmin: (payload: { fullName: string; email: string; password: string; inviteCode: string }) => request<{ accessToken: string; fullName: string; roles: string[] }>('/auth/register-admin', { method: 'POST', body: JSON.stringify(payload) }),
   customerProfile: (token: string) => request<CustomerProfile>('/customer/profile', { headers: { Authorization: `Bearer ${token}` } }),
   updateCustomerProfile: (token: string, payload: unknown) => request<CustomerProfile>('/customer/profile', { method: 'PATCH', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
   customerOrders: (token: string) => request<Order[]>('/customer/orders', { headers: { Authorization: `Bearer ${token}` } }),

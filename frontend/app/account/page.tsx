@@ -36,7 +36,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import {
   clearAuthSession,
   readAuthSession,
@@ -113,8 +113,9 @@ export default function AccountPage() {
   const [success, setSuccess] = useState('');
 
   const load = async (accessToken: string) => {
-    const [user, orderData, claimData, ticketData, reviewData, productData, couponData] = await Promise.all([
-      api.customerProfile(accessToken),
+    const user = await api.customerProfile(accessToken);
+    setProfile(user);
+    const results = await Promise.allSettled([
       api.customerOrders(accessToken),
       api.customerClaims(accessToken),
       api.customerTickets(accessToken),
@@ -122,13 +123,16 @@ export default function AccountPage() {
       api.products(),
       api.coupons(),
     ]);
-    setProfile(user);
-    setOrders(orderData);
-    setClaims(claimData);
-    setTickets(ticketData);
-    setReviews(reviewData);
-    setProducts(productData);
-    setCoupons(couponData);
+    const [orderResult, claimResult, ticketResult, reviewResult, productResult, couponResult] = results;
+    if (orderResult.status === 'fulfilled') setOrders(orderResult.value);
+    if (claimResult.status === 'fulfilled') setClaims(claimResult.value);
+    if (ticketResult.status === 'fulfilled') setTickets(ticketResult.value);
+    if (reviewResult.status === 'fulfilled') setReviews(reviewResult.value);
+    if (productResult.status === 'fulfilled') setProducts(productResult.value);
+    if (couponResult.status === 'fulfilled') setCoupons(couponResult.value);
+    if (results.some((result) => result.status === 'rejected')) {
+      setError('Một số dữ liệu tài khoản tạm thời chưa tải được. Vui lòng thử lại sau.');
+    }
   };
   useEffect(() => {
     const session = readAuthSession();
@@ -143,26 +147,15 @@ export default function AccountPage() {
     let cancelled = false;
     const frame = requestAnimationFrame(() => {
       setSessionToken(session.accessToken);
-      Promise.all([
-        api.customerProfile(session.accessToken),
-        api.customerOrders(session.accessToken),
-        api.customerClaims(session.accessToken),
-        api.customerTickets(session.accessToken),
-        api.customerReviews(session.accessToken),
-        api.products(),
-        api.coupons(),
-      ])
-        .then(([user, orderData, claimData, ticketData, reviewData, productData, couponData]) => {
-          if (cancelled) return;
-          setProfile(user);
-          setOrders(orderData);
-          setClaims(claimData);
-          setTickets(ticketData);
-          setReviews(reviewData);
-          setProducts(productData);
-          setCoupons(couponData);
+      load(session.accessToken)
+        .catch((caught) => {
+          if (caught instanceof ApiError && (caught.status === 401 || caught.status === 403)) {
+            clearAuthSession();
+            if (!cancelled) setSessionToken('');
+          } else if (!cancelled) {
+            setError(caught instanceof Error ? caught.message : 'Không thể tải dữ liệu tài khoản');
+          }
         })
-        .catch(() => clearAuthSession())
         .finally(() => {
           if (!cancelled) setRestoring(false);
         });
