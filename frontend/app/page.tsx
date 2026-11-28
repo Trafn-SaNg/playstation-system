@@ -5,7 +5,7 @@ import Image from 'next/image';
 import Link from '@/components/app-link';
 import {
   ArrowRight, Box, CircleUserRound, Gamepad2, GitCompareArrows, Headphones, Heart, LifeBuoy, Search,
-  ShieldCheck, ShoppingBag, Sparkles, Star, Truck,
+  ShieldCheck, ShoppingBag, Sparkles, Star,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,10 @@ import { Input } from '@/components/ui/input';
 import { useCart } from '@/components/cart-provider';
 import { useWishlist } from '@/components/wishlist-provider';
 import { StoreHeader } from '@/components/store-header';
+import {
+  HomeAbout, HomeCinema, HomePromiseStrip, HomeSignalRail, HomeStories,
+  HomeTechnology, HomeTrustAndFaq,
+} from '@/components/home-brand-experience';
 import { api } from '@/lib/api';
 import { demoProducts } from '@/lib/demo-data';
 import type { Product } from '@/lib/types';
@@ -89,6 +93,9 @@ export default function Home() {
         </div>
       </section>
 
+      <HomeSignalRail />
+      <HomeAbout productCount={products.length} />
+
       <section id="danh-muc" className="mx-auto max-w-7xl px-5 py-6 sm:px-8">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {categories.map(({ label, icon: Icon, note }, index) => (
@@ -142,6 +149,9 @@ export default function Home() {
         )}
       </section>
 
+      <HomeCinema />
+      <HomeTechnology />
+
       <section className="mx-auto max-w-7xl px-5 pb-14 sm:px-8">
         <div data-reveal="scale" data-spotlight className="tech-panel tech-surface rounded-[2rem] bg-[#eef5ff] p-6 sm:p-8"><div className="relative z-10 max-w-2xl"><p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Hệ sinh thái PlayStation System</p><h2 className="mt-2 text-3xl font-black tracking-[-0.04em]">Mua sắm và hậu mãi trong một tài khoản</h2><p className="mt-3 text-sm leading-6 text-muted-foreground">Từ so sánh cấu hình đến tích điểm thành viên, theo dõi đơn hàng, bảo hành theo serial và trao đổi với bộ phận hỗ trợ.</p></div><div className="relative z-10 mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[
           ['/account', CircleUserRound, 'Tài khoản thành viên', 'Hồ sơ, điểm thưởng và lịch sử mua hàng'],
@@ -151,15 +161,10 @@ export default function Home() {
         ].map(([href, Icon, title, note], index) => { const ItemIcon = Icon as typeof ShieldCheck; return <Link key={href as string} href={href as string} data-reveal="up" data-reveal-delay={String(index)} data-spotlight className="tech-card group relative rounded-2xl border bg-white p-5 shadow-sm hover:border-primary/30"><span className="grid size-11 place-items-center rounded-xl bg-blue-50 text-primary transition-colors group-hover:bg-primary group-hover:text-white"><ItemIcon className="size-5" /></span><strong className="mt-4 block text-sm">{title as string}</strong><p className="mt-2 text-xs leading-5 text-muted-foreground">{note as string}</p><span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-primary">Mở tính năng <ArrowRight className="size-3 transition-transform group-hover:translate-x-1" /></span></Link>; })}</div></div>
       </section>
 
-      <section id="cam-ket" className="border-y bg-muted/40">
-        <div className="mx-auto grid max-w-7xl gap-7 px-5 py-9 sm:grid-cols-3 sm:px-8">
-          {[
-            [ShieldCheck, 'Bảo hành theo serial', 'Tra cứu minh bạch, tiếp nhận nhanh chóng'],
-            [Truck, 'Giao nhanh an toàn', 'Miễn phí nội thành với đơn từ 2 triệu'],
-            [Box, 'Tồn kho thời gian thực', 'Số lượng chính xác theo từng SKU'],
-          ].map(([Icon, title, text], index) => { const FeatureIcon = Icon as typeof ShieldCheck; return <div key={title as string} data-reveal="up" data-reveal-delay={String(index + 1)} className="flex items-center gap-4"><FeatureIcon className="size-7 shrink-0 text-primary transition-transform hover:-rotate-6 hover:scale-110" /><div><strong className="text-sm">{title as string}</strong><p className="mt-1 text-xs leading-5 text-muted-foreground">{text as string}</p></div></div>; })}
-        </div>
-      </section>
+      <HomeStories />
+      <HomeTrustAndFaq />
+
+      <div id="cam-ket"><HomePromiseStrip /></div>
 
       <footer className="tech-footer bg-[#07132f] py-8 text-blue-100/70"><div className="mx-auto flex max-w-7xl flex-col justify-between gap-3 px-5 text-xs sm:flex-row sm:px-8"><p>© 2026 PlayStation System — Dự án đồ án tốt nghiệp.</p><p>Spring Boot • React • MongoDB</p></div></footer>
     </main>
