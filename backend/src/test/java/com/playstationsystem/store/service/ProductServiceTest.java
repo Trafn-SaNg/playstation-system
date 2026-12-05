@@ -61,7 +61,7 @@ class ProductServiceTest {
     }
 
     @Test
-    void migratesInventoryWhenExistingVariantSkuChanges() {
+    void migratesInventoryAndAppliesEditedStockWhenExistingVariantSkuChanges() {
         Product product = Product.builder().id("p1").name("Máy chơi game").category("Console")
                 .description("").imageUrl("/products/console.svg").active(true).createdAt(Instant.now()).build();
         ProductVariant owned = ProductVariant.builder().id("v1").productId("p1").sku("SKU-OLD")
@@ -75,21 +75,46 @@ class ProductServiceTest {
         when(variants.save(any(ProductVariant.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(inventory.findBySku("SKU-OLD")).thenReturn(List.of(stock));
         when(inventory.findBySku("SKU-NEW")).thenReturn(List.of());
+        when(inventory.findBySkuAndWarehouseCode("SKU-OLD", InventoryService.MAIN_WAREHOUSE))
+                .thenReturn(Optional.of(stock));
         when(inventory.findBySkuAndWarehouseCode("SKU-NEW", InventoryService.MAIN_WAREHOUSE))
                 .thenReturn(Optional.of(stock));
         when(reviews.findByProductIdAndApprovedTrueOrderByCreatedAtDesc("p1")).thenReturn(List.of());
 
         service.save("p1", request(new VariantSaveRequest(
                 "v1", "SKU-NEW", "Bản mới", null, null, null,
-                new BigDecimal("1200000"), null, 0, 5, false)));
+                new BigDecimal("1200000"), null, 10, 5, false)));
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Iterable<Inventory>> captor = ArgumentCaptor.forClass(Iterable.class);
         verify(inventory).saveAll(captor.capture());
         Inventory migrated = captor.getValue().iterator().next();
         assertThat(migrated.getSku()).isEqualTo("SKU-NEW");
-        assertThat(migrated.getQuantityOnHand()).isEqualTo(8);
-        verify(inventory, never()).save(any(Inventory.class));
+        assertThat(migrated.getQuantityOnHand()).isEqualTo(10);
+        verify(inventory).save(stock);
+    }
+
+    @Test
+    void rejectsEditedStockBelowReservedQuantityBeforeSavingProduct() {
+        Product product = Product.builder().id("p1").name("Máy chơi game").category("Console")
+                .description("").imageUrl("/products/console.svg").active(true).createdAt(Instant.now()).build();
+        ProductVariant owned = ProductVariant.builder().id("v1").productId("p1").sku("SKU-OLD")
+                .name("Bản cũ").price(new BigDecimal("1000000")).build();
+        Inventory stock = Inventory.builder().id("i1").sku("SKU-OLD")
+                .warehouseCode(InventoryService.MAIN_WAREHOUSE).quantityOnHand(8).quantityReserved(3).build();
+        when(products.findById("p1")).thenReturn(Optional.of(product));
+        when(variants.findByProductId("p1")).thenReturn(List.of(owned));
+        when(variants.findBySku("SKU-OLD")).thenReturn(Optional.of(owned));
+        when(inventory.findBySkuAndWarehouseCode("SKU-OLD", InventoryService.MAIN_WAREHOUSE))
+                .thenReturn(Optional.of(stock));
+
+        assertThatThrownBy(() -> service.save("p1", request(new VariantSaveRequest(
+                "v1", "SKU-OLD", "Bản mới", null, null, null,
+                new BigDecimal("1200000"), null, 2, 5, false))))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("đang giữ");
+        verify(products, never()).save(any(Product.class));
+        verify(variants, never()).save(any(ProductVariant.class));
     }
 
     @Test

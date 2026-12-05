@@ -4,14 +4,17 @@ import { type SyntheticEvent, useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import Link from '@/components/app-link';
 import {
+  BadgePercent,
   Check,
   ChevronRight,
+  Copy,
   GitCompareArrows,
   Heart,
   MessageCircle,
   PackageCheck,
   ShieldCheck,
   ShoppingBag,
+  Share2,
   Star,
   Truck,
 } from 'lucide-react';
@@ -22,9 +25,17 @@ import { useWishlist } from '@/components/wishlist-provider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { api } from '@/lib/api';
+import { API_URL, api } from '@/lib/api';
 import type { Product, Review } from '@/lib/types';
 import { openStoreChat } from '@/components/chat-widget';
 
@@ -32,6 +43,27 @@ const money = new Intl.NumberFormat('vi-VN', {
   style: 'currency',
   currency: 'VND',
 });
+
+type ProductWithMedia = Product & {
+  imageUrls?: string[];
+  mainImageIndex?: number;
+};
+
+type AffiliateQuote = {
+  productId: string;
+  enabled: boolean;
+  commissionRate: number;
+  estimatedCommission: number;
+  currency: string;
+};
+
+const galleryLabels = ['Mặt trước', 'Chi tiết', 'Phụ kiện', 'Đóng gói'];
+const fallbackViewClasses = [
+  'scale-100',
+  'scale-[1.16]',
+  'scale-[.86]',
+  'scale-[.76] contrast-[.92]',
+];
 
 export function ProductDetailClient({
   requestedSlug,
@@ -50,6 +82,9 @@ export function ProductDetailClient({
   const [message, setMessage] = useState('');
   const [messageIsError, setMessageIsError] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [galleryIndex, setGalleryIndex] = useState(0);
+  const [affiliateQuote, setAffiliateQuote] = useState<AffiliateQuote | null>(null);
+  const [shareMessage, setShareMessage] = useState('');
   const cart = useCart();
   const compare = useCompare();
   const wishlist = useWishlist();
@@ -62,6 +97,7 @@ export function ProductDetailClient({
         if (cancelled) return;
         setProduct(data);
         setVariantId(data.variants[0]?.id ?? '');
+        setGalleryIndex(0);
       })
       .catch((caught) => {
         if (!cancelled && initialProduct.variants.length === 0) {
@@ -81,6 +117,52 @@ export function ProductDetailClient({
       product.variants[0],
     [product, variantId],
   );
+
+  const galleryItems = useMemo(() => {
+    const mediaProduct = product as ProductWithMedia;
+    const supplied = Array.isArray(mediaProduct.imageUrls)
+      ? mediaProduct.imageUrls
+        .filter((image): image is string => typeof image === 'string' && image.trim().length > 0)
+        .slice(0, 9)
+      : [];
+    const sourceImages = supplied.length ? supplied : [product.imageUrl];
+    const safeMainIndex = typeof mediaProduct.mainImageIndex === 'number'
+      && mediaProduct.mainImageIndex >= 0
+      && mediaProduct.mainImageIndex < sourceImages.length
+      ? mediaProduct.mainImageIndex
+      : Math.max(0, sourceImages.indexOf(product.imageUrl));
+    const ordered = [
+      sourceImages[safeMainIndex] ?? product.imageUrl,
+      ...sourceImages.filter((_, index) => index !== safeMainIndex),
+    ];
+    if (!ordered.includes(product.imageUrl)) ordered.push(product.imageUrl);
+    const unique = Array.from(new Set(ordered)).slice(0, 9);
+    const itemCount = Math.min(9, Math.max(4, unique.length));
+    return Array.from({ length: itemCount }, (_, index) => ({
+      src: unique[index] ?? unique[0] ?? product.imageUrl,
+      label: galleryLabels[index] ?? `Ảnh ${index + 1}`,
+      fallback: index >= unique.length,
+      viewClass: fallbackViewClasses[index] ?? 'scale-100',
+    }));
+  }, [product]);
+
+  useEffect(() => {
+    if (!variant) return;
+    const controller = new AbortController();
+    fetch(`${API_URL}/affiliates/products/${encodeURIComponent(product.id)}/quote?price=${encodeURIComponent(String(variant.price))}`, {
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Affiliate quote unavailable');
+        return response.json() as Promise<AffiliateQuote>;
+      })
+      .then((quote) => setAffiliateQuote(quote))
+      .catch((error) => {
+        if (!(error instanceof DOMException && error.name === 'AbortError')) setAffiliateQuote(null);
+      });
+    return () => controller.abort();
+  }, [product.id, variant]);
+
   if (!variant) return (
     <main className="min-h-screen bg-background">
       <StoreHeader />
@@ -100,6 +182,33 @@ export function ProductDetailClient({
     setMessageIsError(false);
     setMessage('Đã thêm vào giỏ hàng');
     window.setTimeout(() => setMessage(''), 1800);
+  };
+
+  const copyShareLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setShareMessage('Đã sao chép liên kết sản phẩm.');
+    } catch {
+      setShareMessage('Không thể sao chép tự động. Hãy sao chép liên kết trên thanh địa chỉ.');
+    }
+  };
+
+  const shareProduct = async () => {
+    const shareData = {
+      title: product.name,
+      text: `Khám phá ${product.name} tại PlayStation System`,
+      url: window.location.href,
+    };
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share(shareData);
+        setShareMessage('Đã mở bảng chia sẻ của thiết bị.');
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+      }
+    }
+    await copyShareLink();
   };
   const submitReview = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -149,25 +258,41 @@ export function ProductDetailClient({
                 Chính hãng Sony
               </Badge>
               <Image
+                key={`${galleryItems[galleryIndex]?.src}-${galleryIndex}`}
                 unoptimized
                 fill
                 sizes="(max-width: 1024px) 100vw, 50vw"
-                className="tech-float object-contain p-10 mix-blend-multiply"
-                src={product.imageUrl}
-                alt={product.name}
+                className={`tech-float object-contain p-10 mix-blend-multiply transition duration-500 ${galleryItems[galleryIndex]?.fallback ? galleryItems[galleryIndex].viewClass : ''}`}
+                src={galleryItems[galleryIndex]?.src ?? product.imageUrl}
+                alt={`${product.name} — ${galleryItems[galleryIndex]?.label ?? 'Mặt trước'}`}
               />
+              <div className="absolute bottom-5 left-5 rounded-full border border-white/70 bg-white/85 px-3 py-1.5 text-[11px] font-bold text-slate-700 shadow-sm backdrop-blur">
+                {galleryItems[galleryIndex]?.label} · {galleryIndex + 1}/{galleryItems.length}
+              </div>
             </div>
-            <div className="mt-3 grid grid-cols-4 gap-3">
-              {['Mặt trước', 'Chi tiết', 'Phụ kiện', 'Đóng gói'].map(
-                (label, index) => (
-                  <button
-                    key={label}
-                    className={`rounded-xl border p-2 text-xs ${index === 0 ? 'border-primary bg-blue-50 text-primary' : 'text-muted-foreground'}`}
-                  >
-                    {label}
-                  </button>
-                ),
-              )}
+            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {galleryItems.map((item, index) => (
+                <button
+                  type="button"
+                  key={`${item.label}-${index}`}
+                  onClick={() => setGalleryIndex(index)}
+                  aria-pressed={galleryIndex === index}
+                  aria-label={`Xem ảnh ${item.label}`}
+                  className={`group overflow-hidden rounded-xl border p-1.5 text-xs transition ${galleryIndex === index ? 'border-primary bg-blue-50 text-primary ring-1 ring-primary/20' : 'text-muted-foreground hover:border-primary/40 hover:text-primary'}`}
+                >
+                  <span className="relative block aspect-[1.7] overflow-hidden rounded-lg bg-gradient-to-br from-slate-50 to-blue-50">
+                    <Image
+                      unoptimized
+                      fill
+                      sizes="160px"
+                      src={item.src}
+                      alt=""
+                      className={`object-contain p-1.5 mix-blend-multiply transition duration-300 group-hover:scale-105 ${item.fallback ? item.viewClass : ''}`}
+                    />
+                  </span>
+                  <span className="mt-1.5 block truncate px-1 font-semibold">{item.label}</span>
+                </button>
+              ))}
             </div>
           </div>
           <div data-reveal="right" data-reveal-delay="2" className="py-2">
@@ -229,11 +354,11 @@ export function ProductDetailClient({
                   Còn {variant.available} sản phẩm
                 </Badge>
               </div>
-              <div className="mt-5 grid grid-cols-[1fr_auto_auto] gap-3">
+              <div className="mt-5 grid grid-cols-3 gap-3 sm:grid-cols-[1fr_auto_auto_auto]">
                 <Button
                   disabled={variant.available < 1}
                   onClick={add}
-                  className="tech-button h-12 rounded-xl text-base font-bold"
+                  className="tech-button col-span-3 h-12 rounded-xl text-base font-bold sm:col-span-1"
                 >
                   <ShoppingBag /> Thêm vào giỏ
                 </Button>
@@ -250,6 +375,44 @@ export function ProductDetailClient({
                 >
                   <GitCompareArrows />
                 </Button>
+                <Popover onOpenChange={(open) => { if (open) setShareMessage(''); }}>
+                  <PopoverTrigger
+                    aria-label="Chia sẻ và xem hoa hồng tiếp thị liên kết"
+                    className="inline-flex size-12 items-center justify-center rounded-xl border bg-background text-foreground shadow-xs outline-none transition hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                  >
+                    <Share2 className="size-5" />
+                  </PopoverTrigger>
+                  <PopoverContent align="end" sideOffset={10} className="w-[min(22rem,calc(100vw-2rem))] rounded-2xl p-4">
+                    <PopoverHeader>
+                      <PopoverTitle className="flex items-center gap-2 font-bold">
+                        <BadgePercent className="size-4 text-primary" /> Tiếp thị liên kết
+                      </PopoverTitle>
+                      <PopoverDescription>Chia sẻ sản phẩm và nhận hoa hồng khi đơn hàng hợp lệ được hoàn tất.</PopoverDescription>
+                    </PopoverHeader>
+                    <div className="mt-1 rounded-xl bg-gradient-to-br from-blue-50 to-violet-50 p-4">
+                      {affiliateQuote?.enabled ? (
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <span className="text-[11px] text-muted-foreground">Tỷ lệ hoa hồng</span>
+                            <strong className="mt-1 block text-2xl text-primary">{affiliateQuote.commissionRate.toLocaleString('vi-VN')}%</strong>
+                          </div>
+                          <div>
+                            <span className="text-[11px] text-muted-foreground">Ước tính nhận được</span>
+                            <strong className="mt-1 block text-base text-emerald-600">{money.format(affiliateQuote.estimatedCommission)}</strong>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="text-sm leading-6 text-muted-foreground">Sản phẩm này hiện chưa mở chương trình tiếp thị liên kết.</p>
+                      )}
+                    </div>
+                    <p className="text-[11px] leading-5 text-muted-foreground">Hoa hồng được tính theo giá của phiên bản đang chọn và có thể thay đổi theo chiến dịch.</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button type="button" size="sm" onClick={shareProduct}><Share2 /> Chia sẻ ngay</Button>
+                      <Button type="button" size="sm" variant="outline" onClick={copyShareLink}><Copy /> Sao chép link</Button>
+                    </div>
+                    {shareMessage && <output className="block text-xs font-medium text-emerald-600">{shareMessage}</output>}
+                  </PopoverContent>
+                </Popover>
                 <Button
                   onClick={() => wishlist.toggle(product)}
                   variant="outline"

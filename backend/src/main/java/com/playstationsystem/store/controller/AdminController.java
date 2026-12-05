@@ -6,6 +6,7 @@ import static com.playstationsystem.store.dto.ApiDtos.InventoryAdjustmentRequest
 import static com.playstationsystem.store.dto.ApiDtos.InventoryView;
 import static com.playstationsystem.store.dto.ApiDtos.OrderStatusRequest;
 import static com.playstationsystem.store.dto.ApiDtos.ProductSaveRequest;
+import static com.playstationsystem.store.dto.ApiDtos.ProductStatusRequest;
 import static com.playstationsystem.store.dto.ApiDtos.ProductView;
 import static com.playstationsystem.store.dto.ApiDtos.PurchaseOrderCreateRequest;
 import static com.playstationsystem.store.dto.ApiDtos.PurchaseReceiptRequest;
@@ -95,9 +96,21 @@ public class AdminController {
         return productService.save(null, request);
     }
 
+    @GetMapping("/products")
+    public List<ProductView> products(@RequestParam(required = false) String search,
+                                      @RequestParam(required = false) Boolean active) {
+        return productService.findAllAdmin(search, active);
+    }
+
     @PutMapping("/products/{id}")
     public ProductView updateProduct(@PathVariable String id, @Valid @RequestBody ProductSaveRequest request) {
         return productService.save(id, request);
+    }
+
+    @PatchMapping("/products/{id}/status")
+    public ProductView updateProductStatus(@PathVariable String id,
+                                           @RequestBody ProductStatusRequest request) {
+        return productService.setActive(id, request.active());
     }
 
     @DeleteMapping("/products/{id}")

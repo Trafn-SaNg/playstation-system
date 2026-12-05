@@ -25,6 +25,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:-change-this-secret-before-production-at-least-32-characters}
     ports:
       - "8080:8080"
+    volumes:
+      - product_uploads:/app/uploads
     depends_on:
       mongodb:
         condition: service_healthy
@@ -44,3 +46,5 @@ services:
 volumes:
   mongodb_data:
     name: playstation-system-mongodb-data
+  product_uploads:
+    name: playstation-system-product-uploads

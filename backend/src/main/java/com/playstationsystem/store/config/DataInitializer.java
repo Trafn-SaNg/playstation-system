@@ -8,7 +8,9 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import com.playstationsystem.store.model.Inventory;
+import com.playstationsystem.store.model.AffiliateProgram;
 import com.playstationsystem.store.model.Coupon;
+import com.playstationsystem.store.model.MarketingCampaign;
 import com.playstationsystem.store.model.Product;
 import com.playstationsystem.store.model.ProductVariant;
 import com.playstationsystem.store.model.Review;
@@ -18,7 +20,9 @@ import com.playstationsystem.store.model.SupportTicket;
 import com.playstationsystem.store.model.User;
 import com.playstationsystem.store.model.WarrantyClaim;
 import com.playstationsystem.store.repository.InventoryRepository;
+import com.playstationsystem.store.repository.AffiliateProgramRepository;
 import com.playstationsystem.store.repository.CouponRepository;
+import com.playstationsystem.store.repository.MarketingCampaignRepository;
 import com.playstationsystem.store.repository.ProductRepository;
 import com.playstationsystem.store.repository.ProductVariantRepository;
 import com.playstationsystem.store.repository.ReviewRepository;
@@ -41,13 +45,17 @@ public class DataInitializer implements CommandLineRunner {
     private final SupplierRepository suppliers;
     private final SupportTicketRepository tickets;
     private final WarrantyClaimRepository claims;
+    private final MarketingCampaignRepository campaigns;
+    private final AffiliateProgramRepository affiliates;
     private final PasswordEncoder passwordEncoder;
 
     public DataInitializer(ProductRepository products, ProductVariantRepository variants,
                            InventoryRepository inventory, UserRepository users, PasswordEncoder passwordEncoder,
                            CouponRepository coupons, ReviewRepository reviews,
                            SerialNumberRepository serials, SupplierRepository suppliers,
-                           SupportTicketRepository tickets, WarrantyClaimRepository claims) {
+                           SupportTicketRepository tickets, WarrantyClaimRepository claims,
+                           MarketingCampaignRepository campaigns,
+                           AffiliateProgramRepository affiliates) {
         this.products = products;
         this.variants = variants;
         this.inventory = inventory;
@@ -59,6 +67,8 @@ public class DataInitializer implements CommandLineRunner {
         this.suppliers = suppliers;
         this.tickets = tickets;
         this.claims = claims;
+        this.campaigns = campaigns;
+        this.affiliates = affiliates;
     }
 
     @Override
@@ -200,6 +210,34 @@ public class DataInitializer implements CommandLineRunner {
                     .startsAt(now.minusSeconds(86400)).endsAt(now.plusSeconds(86400L * 180))
                     .usageLimit(500).usedCount(0).active(true).build());
         }
+        if (campaigns.count() == 0) {
+            List<String> consoleIds = products.findBySlug("playstation-5-slim")
+                    .map(product -> List.of(product.getId())).orElse(List.of());
+            List<String> gameIds = products.findBySlug("astro-bot-ps5")
+                    .map(product -> List.of(product.getId())).orElse(List.of());
+            Instant now = Instant.now();
+            campaigns.save(MarketingCampaign.builder().name("Flash Sale cuối tuần")
+                    .type(MarketingCampaign.CampaignType.FLASH_SALE).productIds(consoleIds)
+                    .discountPercent(new BigDecimal("8")).badge("FLASH SALE")
+                    .startsAt(now.minusSeconds(3600)).endsAt(now.plusSeconds(86400L * 2))
+                    .active(true).createdAt(now).updatedAt(now).build());
+            campaigns.save(MarketingCampaign.builder().name("Game mới về")
+                    .type(MarketingCampaign.CampaignType.NEW_ARRIVAL).productIds(gameIds)
+                    .badge("NEW").startsAt(now).endsAt(now.plusSeconds(86400L * 30))
+                    .active(true).createdAt(now).updatedAt(now).build());
+            campaigns.save(MarketingCampaign.builder().name("Voucher PLAYSTATION10")
+                    .type(MarketingCampaign.CampaignType.VOUCHER).voucherCode("PLAYSTATION10")
+                    .badge("VOUCHER").startsAt(now).endsAt(now.plusSeconds(86400L * 365))
+                    .active(true).createdAt(now).updatedAt(now).build());
+        }
+        if (affiliates.count() == 0) {
+            products.findBySlug("playstation-5-slim").ifPresent(product -> affiliates.save(
+                    AffiliateProgram.builder().productId(product.getId()).productName(product.getName())
+                            .kocName("KOC PlayStation System").kocCode("PSKOC")
+                            .commissionRate(new BigDecimal("4.5")).totalClicks(1280).totalOrders(34)
+                            .totalCommission(new BigDecimal("21450000")).active(true)
+                            .createdAt(Instant.now()).updatedAt(Instant.now()).build()));
+        }
         if (suppliers.count() == 0) {
             suppliers.save(Supplier.builder().code("SONY-VN").name("Sony Electronics Việt Nam")
                     .contactName("Phòng phân phối PlayStation").email("distribution@playstationsystem.demo")
@@ -256,17 +294,19 @@ public class DataInitializer implements CommandLineRunner {
         var existing = products.findBySlug(slug);
         if (existing.isPresent()) {
             Product product = existing.get();
-            product.setName(name);
-            product.setCategory(category);
-            product.setDescription(description);
-            product.setImageUrl(imageUrl);
-            product.setFeatured(featured);
-            product.setActive(true);
-            products.save(product);
+            if (product.getImageUrls() == null || product.getImageUrls().isEmpty()) {
+                String currentImage = product.getImageUrl() == null || product.getImageUrl().isBlank()
+                        ? imageUrl : product.getImageUrl();
+                product.setImageUrl(currentImage);
+                product.setImageUrls(List.of(currentImage));
+                product.setMainImageIndex(0);
+                products.save(product);
+            }
             return;
         }
         Product product = products.save(Product.builder().slug(slug).name(name).category(category)
-                .description(description).imageUrl(imageUrl).featured(featured).active(true).createdAt(Instant.now()).build());
+                .description(description).imageUrl(imageUrl).imageUrls(List.of(imageUrl)).mainImageIndex(0)
+                .featured(featured).active(true).createdAt(Instant.now()).build());
         variants.save(ProductVariant.builder().productId(product.getId()).sku(sku).name(variantName)
                 .edition(edition).region(region).storage(storage).price(new BigDecimal(price))
                 .compareAtPrice(new BigDecimal(compareAtPrice)).lowStockThreshold(threshold)

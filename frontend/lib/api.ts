@@ -1,4 +1,4 @@
-import type { AdminAnalytics, AdminReview, ChatConversation, Coupon, CouponQuote, CustomerProfile, Dashboard, InventoryItem, Order, OrderStatus, Product, PurchaseOrder, Review, SerialNumber, Supplier, SupportTicket, WarrantyClaim } from './types';
+import type { AdminAnalytics, AdminReview, AffiliateProgram, AffiliateQuote, ChatConversation, Coupon, CouponQuote, CustomerProfile, Dashboard, InventoryItem, MarketingCampaign, Order, OrderStatus, Product, PurchaseOrder, Review, SerialNumber, Supplier, SupportTicket, WarrantyClaim } from './types';
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080/api';
 
@@ -11,7 +11,9 @@ export class ApiError extends Error {
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
-  if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  if (!headers.has('Content-Type') && !(init?.body instanceof FormData)) {
+    headers.set('Content-Type', 'application/json');
+  }
   let response: Response;
   try {
     response = await fetch(`${API_URL}${path}`, {
@@ -69,10 +71,25 @@ export const api = {
   orders: (token: string) => request<Order[]>('/admin/orders', { headers: { Authorization: `Bearer ${token}` } }),
   adminReviews: (token: string) => request<AdminReview[]>('/admin/reviews', { headers: { Authorization: `Bearer ${token}` } }),
   replyReview: (token: string, id: string, reply: string) => request<AdminReview>(`/admin/reviews/${id}/reply`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ reply }) }),
-  adminProducts: (token: string) => request<Product[]>('/products', { headers: { Authorization: `Bearer ${token}` } }),
+  adminProducts: (token: string) => request<Product[]>('/admin/products', { headers: { Authorization: `Bearer ${token}` } }),
   createProduct: (token: string, payload: unknown) => request<Product>('/admin/products', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
   updateProduct: (token: string, id: string, payload: unknown) => request<Product>(`/admin/products/${id}`, { method: 'PUT', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
   archiveProduct: (token: string, id: string) => request<void>(`/admin/products/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }),
+  setProductActive: (token: string, id: string, active: boolean) => request<Product>(`/admin/products/${id}/status`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ active }) }),
+  uploadProductImage: (token: string, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request<{ url: string }>('/admin/media/images', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form });
+  },
+  marketingCampaigns: (token: string) => request<MarketingCampaign[]>('/admin/marketing/campaigns', { headers: { Authorization: `Bearer ${token}` } }),
+  createMarketingCampaign: (token: string, payload: unknown) => request<MarketingCampaign>('/admin/marketing/campaigns', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
+  updateMarketingCampaign: (token: string, id: string, payload: unknown) => request<MarketingCampaign>(`/admin/marketing/campaigns/${id}`, { method: 'PUT', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
+  archiveMarketingCampaign: (token: string, id: string) => request<void>(`/admin/marketing/campaigns/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }),
+  affiliates: (token: string) => request<AffiliateProgram[]>('/admin/affiliates', { headers: { Authorization: `Bearer ${token}` } }),
+  createAffiliate: (token: string, payload: unknown) => request<AffiliateProgram>('/admin/affiliates', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
+  updateAffiliate: (token: string, id: string, payload: unknown) => request<AffiliateProgram>(`/admin/affiliates/${id}`, { method: 'PUT', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
+  archiveAffiliate: (token: string, id: string) => request<void>(`/admin/affiliates/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }),
+  affiliateQuote: (productId: string, price: number) => request<AffiliateQuote>(`/affiliates/products/${encodeURIComponent(productId)}/quote?price=${encodeURIComponent(String(price))}`),
   serials: (token: string, sku = '') => request<SerialNumber[]>(`/admin/serials${sku ? `?sku=${encodeURIComponent(sku)}` : ''}`, { headers: { Authorization: `Bearer ${token}` } }),
   addSerials: (token: string, payload: { sku: string; warehouseCode: string; serialNumbers: string[] }) => request<SerialNumber[]>('/admin/serials', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
   suppliers: (token: string) => request<Supplier[]>('/admin/suppliers', { headers: { Authorization: `Bearer ${token}` } }),

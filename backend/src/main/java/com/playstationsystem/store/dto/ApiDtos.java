@@ -9,6 +9,8 @@ import com.playstationsystem.store.model.Order;
 import com.playstationsystem.store.model.ChatConversation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
@@ -35,7 +37,9 @@ public final class ApiDtos {
 
     public record ProductView(
             String id, String slug, String name, String category, String description,
-            String imageUrl, boolean featured, double averageRating, long reviewCount,
+            String imageUrl, List<String> imageUrls, int mainImageIndex,
+            boolean featured, boolean active, long soldUnits,
+            double averageRating, long reviewCount,
             List<VariantView> variants) {}
 
     public record CartLine(@NotBlank String variantId, @Min(1) int quantity) {}
@@ -104,8 +108,36 @@ public final class ApiDtos {
 
     public record ProductSaveRequest(
             @NotBlank String name, String slug, @NotBlank String category, String description,
-            @NotBlank String imageUrl, boolean featured, boolean active,
-            @NotEmpty List<@Valid VariantSaveRequest> variants) {}
+            String imageUrl, @Size(max = 9) List<@NotBlank String> imageUrls, Integer mainImageIndex,
+            boolean featured, boolean active,
+            @NotEmpty List<@Valid VariantSaveRequest> variants) {
+        public ProductSaveRequest(String name, String slug, String category, String description,
+                                  String imageUrl, boolean featured, boolean active,
+                                  List<VariantSaveRequest> variants) {
+            this(name, slug, category, description, imageUrl, null, null,
+                    featured, active, variants);
+        }
+    }
+
+    public record ProductStatusRequest(boolean active) {}
+
+    public record MarketingCampaignRequest(
+            @NotBlank String name,
+            @NotNull com.playstationsystem.store.model.MarketingCampaign.CampaignType type,
+            List<@NotBlank String> productIds,
+            @DecimalMin("0") @DecimalMax("100") BigDecimal discountPercent,
+            @DecimalMin("0") BigDecimal discountAmount,
+            String voucherCode, String badge, Instant startsAt, Instant endsAt,
+            boolean active) {}
+
+    public record AffiliateProgramRequest(
+            @NotBlank String productId, @NotBlank String kocName, @NotBlank String kocCode,
+            @NotNull @DecimalMin("0") @DecimalMax("100") BigDecimal commissionRate,
+            boolean active) {}
+
+    public record AffiliateQuoteView(
+            String productId, boolean enabled, BigDecimal commissionRate,
+            BigDecimal estimatedCommission, String currency) {}
 
     public record VariantSaveRequest(
             String id, @NotBlank String sku, @NotBlank String name, String edition, String region,

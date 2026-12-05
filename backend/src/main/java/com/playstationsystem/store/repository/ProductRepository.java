@@ -9,4 +9,5 @@ public interface ProductRepository extends MongoRepository<Product, String> {
     Optional<Product> findBySlug(String slug);
     Optional<Product> findBySlugAndActiveTrue(String slug);
     List<Product> findByActiveTrueOrderByFeaturedDescCreatedAtDesc();
+    List<Product> findAllByOrderByCreatedAtDesc();
 }

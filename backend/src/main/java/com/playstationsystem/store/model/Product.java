@@ -1,6 +1,8 @@
 package com.playstationsystem.store.model;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -21,6 +23,8 @@ public class Product {
     private String category;
     private String description;
     private String imageUrl;
+    @Builder.Default private List<String> imageUrls = new ArrayList<>();
+    private int mainImageIndex;
     private boolean featured;
     private boolean active;
     private Instant createdAt;

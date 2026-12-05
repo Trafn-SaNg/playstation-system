@@ -1,6 +1,7 @@
 'use client';
 
-import { type SyntheticEvent, useEffect, useState } from 'react';
+import { type ChangeEvent, type DragEvent, type ReactNode, type SyntheticEvent, useEffect, useMemo, useState } from 'react';
+import Image from 'next/image';
 import Link from '@/components/app-link';
 import { CartesianGrid, Line, LineChart, Pie, PieChart, XAxis, YAxis } from 'recharts';
 import {
@@ -10,25 +11,33 @@ import {
   Boxes,
   Building2,
   CircleDollarSign,
+  CircleOff,
   ClipboardList,
   Gamepad2,
   Headphones,
   LayoutDashboard,
   Loader2,
+  ImagePlus,
+  Link2,
   LogOut,
+  Megaphone,
   MessageSquareText,
   MessagesSquare,
+  MoreHorizontal,
   Pencil,
+  Percent,
   PackageCheck,
   PackagePlus,
   ShieldCheck,
   ShoppingCart,
   Star,
+  TicketPercent,
+  Timer,
   Trash2,
   TrendingUp,
   Users,
 } from 'lucide-react';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, API_URL } from '@/lib/api';
 import {
   clearAuthSession,
   readAuthSession,
@@ -84,12 +93,69 @@ type Page =
   | 'dashboard'
   | 'orders'
   | 'products'
+  | 'marketing'
+  | 'affiliates'
   | 'inventory'
   | 'serials'
   | 'procurement'
   | 'chats'
   | 'reviews'
   | 'customer-care';
+
+type CommerceProduct = Product & {
+  imageUrls?: string[];
+  mainImageIndex?: number;
+  active?: boolean;
+  soldUnits?: number;
+};
+
+type MarketingCampaign = {
+  id: string;
+  name: string;
+  type: 'PRODUCT_DISCOUNT' | 'FLASH_SALE' | 'NEW_ARRIVAL' | 'VOUCHER';
+  productIds: string[];
+  discountPercent?: number | null;
+  discountAmount?: number | null;
+  voucherCode?: string | null;
+  badge?: string | null;
+  startsAt: string;
+  endsAt: string;
+  active: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+};
+
+type AffiliateConfig = {
+  id: string;
+  productId: string;
+  productName: string;
+  kocName: string;
+  kocCode: string;
+  commissionRate: number;
+  active: boolean;
+  totalClicks?: number;
+  totalOrders?: number;
+  totalCommission?: number;
+};
+
+async function adminCommerceRequest<T>(path: string, token: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers);
+  headers.set('Content-Type', 'application/json');
+  headers.set('Authorization', `Bearer ${token}`);
+  const response = await fetch(`${API_URL}${path}`, {
+    ...init,
+    headers,
+  });
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null);
+    const message = body && typeof body === 'object' && 'message' in body && typeof body.message === 'string'
+      ? body.message
+      : 'Không thể xử lý yêu cầu';
+    throw new ApiError(message, response.status);
+  }
+  if (response.status === 204) return undefined as T;
+  return response.json() as Promise<T>;
+}
 const money = new Intl.NumberFormat('vi-VN', {
   style: 'currency',
   currency: 'VND',
@@ -156,7 +222,7 @@ export default function AdminPage() {
     const results = await Promise.allSettled([
       api.inventory(accessToken),
       api.orders(accessToken),
-      api.adminProducts(accessToken),
+      adminCommerceRequest<CommerceProduct[]>('/admin/products', accessToken),
       api.serials(accessToken),
       api.suppliers(accessToken),
       api.purchaseOrders(accessToken),
@@ -357,6 +423,19 @@ export default function AdminPage() {
       setDashboard(await api.dashboard(token));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Không thể xóa sản phẩm');
+    }
+  };
+
+  const setProductActive = async (product: Product, active: boolean) => {
+    try {
+      const saved = await adminCommerceRequest<CommerceProduct>(
+        `/admin/products/${product.id}/status`,
+        token,
+        { method: 'PATCH', body: JSON.stringify({ active }) },
+      );
+      setProducts((current) => current.map((item) => item.id === saved.id ? saved : item));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Không thể cập nhật trạng thái sản phẩm');
     }
   };
 
@@ -629,6 +708,20 @@ export default function AdminPage() {
             Sản phẩm
           </NavButton>
           <NavButton
+            active={page === 'marketing'}
+            onClick={() => setPage('marketing')}
+            icon={Megaphone}
+          >
+            Marketing
+          </NavButton>
+          <NavButton
+            active={page === 'affiliates'}
+            onClick={() => setPage('affiliates')}
+            icon={Link2}
+          >
+            Liên kết
+          </NavButton>
+          <NavButton
             active={page === 'inventory'}
             onClick={() => setPage('inventory')}
             icon={Boxes}
@@ -726,6 +819,8 @@ export default function AdminPage() {
                 ['dashboard', 'Tổng quan'],
                 ['orders', 'Đơn hàng'],
                 ['products', 'Sản phẩm'],
+                ['marketing', 'Marketing'],
+                ['affiliates', 'Liên kết'],
                 ['inventory', 'Tồn kho'],
                 ['serials', 'Serial'],
                 ['procurement', 'Nhập hàng'],
@@ -768,7 +863,13 @@ export default function AdminPage() {
             <OrdersPanel orders={orders} onStatusChange={changeOrderStatus} />
           )}
           {page === 'products' && (
-            <ProductsPanel products={products} onSave={saveProduct} onArchive={archiveProduct} />
+            <ProductsPanel token={token} products={products} orders={orders} onSave={saveProduct} onArchive={archiveProduct} onToggleActive={setProductActive} />
+          )}
+          {page === 'marketing' && (
+            <MarketingPanel token={token} products={products} />
+          )}
+          {page === 'affiliates' && (
+            <AffiliatePanel token={token} products={products} />
           )}
           {page === 'inventory' && (
             <InventoryPanel inventory={inventory} onAddStock={addStock} />
@@ -1019,6 +1120,23 @@ function Metric({
   );
 }
 
+function FormField({
+  label,
+  children,
+  className = '',
+}: {
+  label: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={`space-y-1.5 text-xs font-semibold text-slate-600 ${className}`}>
+      <span>{label}</span>
+      {children}
+    </div>
+  );
+}
+
 function OrdersPanel({
   orders,
   onStatusChange,
@@ -1171,90 +1289,185 @@ function InventoryPanel({
 }
 
 function ProductsPanel({
+  token,
   products,
+  orders,
   onSave,
   onArchive,
+  onToggleActive,
 }: {
+  token: string;
   products: Product[];
+  orders: Order[];
   onSave: (id: string | null, payload: unknown) => Promise<boolean>;
   onArchive: (product: Product) => void;
+  onToggleActive: (product: Product, active: boolean) => void;
 }) {
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('ALL');
+  const [status, setStatus] = useState('ALL');
+  const [openMenu, setOpenMenu] = useState('');
   const categories = Array.from(new Set(products.map((product) => product.category))).sort();
+  const soldBySku = useMemo(() => {
+    const values = new Map<string, number>();
+    orders.filter((order) => order.status !== 'CANCELLED').forEach((order) => {
+      order.items.forEach((item) => values.set(item.sku, (values.get(item.sku) ?? 0) + item.quantity));
+    });
+    return values;
+  }, [orders]);
   const filtered = products.filter((product) => {
+    const commerce = product as CommerceProduct;
     const keyword = query.trim().toLowerCase();
     return (category === 'ALL' || product.category === category)
+      && (status === 'ALL' || (status === 'ACTIVE') === (commerce.active !== false))
       && (!keyword || `${product.name} ${product.category} ${product.variants.map((variant) => variant.sku).join(' ')}`.toLowerCase().includes(keyword));
   });
+  const soldUnits = (product: Product) => {
+    const fromOrders = product.variants.reduce((sum, variant) => sum + (soldBySku.get(variant.sku) ?? 0), 0);
+    return Math.max(fromOrders, (product as CommerceProduct).soldUnits ?? 0);
+  };
+  const productPayload = (product: Product, options?: { featured?: boolean; discountPercent?: number }) => {
+    const commerce = product as CommerceProduct;
+    const discount = options?.discountPercent ?? 0;
+    return {
+      name: product.name,
+      slug: product.slug,
+      category: product.category,
+      description: product.description,
+      imageUrl: product.imageUrl,
+      imageUrls: commerce.imageUrls?.length ? commerce.imageUrls : [product.imageUrl],
+      mainImageIndex: commerce.mainImageIndex ?? 0,
+      featured: options?.featured ?? product.featured,
+      active: commerce.active !== false,
+      variants: product.variants.map((variant) => ({
+        id: variant.id,
+        sku: variant.sku,
+        name: variant.name,
+        edition: variant.edition,
+        region: variant.region,
+        storage: variant.storage,
+        price: discount > 0 ? Math.round(variant.price * (1 - discount / 100)) : variant.price,
+        compareAtPrice: discount > 0 ? variant.compareAtPrice ?? variant.price : variant.compareAtPrice,
+        openingStock: variant.available,
+        lowStockThreshold: variant.lowStockThreshold,
+        serialTracked: variant.serialTracked,
+      })),
+    };
+  };
   return (
     <section>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm text-muted-foreground">
-            Danh mục và biến thể PlayStation
-          </p>
+          <p className="text-sm text-muted-foreground">Theo dõi hiệu suất, tồn kho và nội dung hiển thị tại cửa hàng</p>
           <h2 className="mt-1 text-3xl font-black tracking-tight">
             Quản lý sản phẩm
           </h2>
         </div>
-        <Button onClick={() => { setEditing(null); setShowForm((value) => !value); }}>
+        <Button onClick={() => { setEditing(null); setShowForm(true); }}>
           <PackagePlus /> Thêm sản phẩm
         </Button>
       </div>
       {showForm && (
-        <ProductEditor product={editing} onCancel={() => { setShowForm(false); setEditing(null); }} onSave={onSave} />
+        <ProductEditor key={editing?.id ?? 'new-product'} token={token} product={editing} onCancel={() => { setShowForm(false); setEditing(null); }} onSave={onSave} />
       )}
-      <div className="mt-6 grid gap-3 rounded-2xl border bg-white p-4 shadow-sm md:grid-cols-[1fr_230px]">
+      <div className="mt-6 grid gap-3 rounded-2xl border bg-white p-4 shadow-sm md:grid-cols-[1fr_220px_180px]">
         <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm tên sản phẩm hoặc SKU..." />
         <select value={category} onChange={(event) => setCategory(event.target.value)} className="h-10 rounded-lg border bg-white px-3 text-sm"><option value="ALL">Tất cả danh mục</option>{categories.map((item) => <option key={item}>{item}</option>)}</select>
+        <select value={status} onChange={(event) => setStatus(event.target.value)} className="h-10 rounded-lg border bg-white px-3 text-sm"><option value="ALL">Mọi trạng thái</option><option value="ACTIVE">Đang bán</option><option value="INACTIVE">Đã vô hiệu</option></select>
       </div>
-      <div className="mt-5 overflow-hidden rounded-3xl border bg-white p-6 shadow-sm">
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((product) => (
-            <article key={product.id} className="rounded-2xl border p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <Badge variant="outline">{product.category}</Badge>
-                  <h3 className="mt-3 font-bold">{product.name}</h3>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {product.variants.length} biến thể • {product.reviewCount || 0} đánh giá
-                  </p>
-                </div>
-                <span className="grid size-9 place-items-center rounded-xl bg-blue-50 text-primary">
-                  <Gamepad2 className="size-4" />
-                </span>
-              </div>
-              <div className="mt-4 space-y-2">
-                {product.variants.map((variant) => (
-                  <div
-                    key={variant.id}
-                    className="flex justify-between rounded-lg bg-muted/60 p-2 text-xs"
-                  >
-                    <span><strong>{variant.sku}</strong><small className="ml-2 text-muted-foreground">Còn {variant.available}</small></span>
-                    <strong>{money.format(variant.price)}</strong>
-                  </div>
-                ))}
-              </div>
-              <div className="mt-4 grid grid-cols-2 gap-2">
-                <Button type="button" size="sm" variant="outline" onClick={() => { setEditing(product); setShowForm(true); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><Pencil /> Sửa</Button>
-                <Button type="button" size="sm" variant="outline" className="border-rose-200 text-rose-700 hover:bg-rose-50" onClick={() => onArchive(product)}><Trash2 /> Xóa</Button>
-              </div>
-            </article>
-          ))}
-        </div>
+      <div className="mt-5 overflow-x-auto rounded-3xl border bg-white shadow-sm">
+        <table className="w-full min-w-[1040px] text-left text-sm">
+          <thead className="border-b bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-4">Sản phẩm</th><th className="px-4 py-4">Hiệu suất</th><th className="px-4 py-4">Trạng thái</th><th className="px-4 py-4">Hàng có sẵn</th><th className="px-4 py-4">Giá bán lẻ</th><th className="px-5 py-4 text-right">Hành động</th></tr></thead>
+          <tbody className="divide-y">
+            {filtered.map((product) => {
+              const commerce = product as CommerceProduct;
+              const active = commerce.active !== false;
+              const available = product.variants.reduce((sum, variant) => sum + variant.available, 0);
+              const price = Math.min(...product.variants.map((variant) => variant.price));
+              const gallery = commerce.imageUrls?.length ? commerce.imageUrls : [product.imageUrl];
+              const image = gallery[commerce.mainImageIndex ?? 0] ?? product.imageUrl;
+              return <tr key={product.id} className="align-top transition hover:bg-blue-50/30">
+                <td aria-label={`Thông tin ${product.name}`} className="px-5 py-4"><div className="flex min-w-[330px] gap-3"><div className="relative size-16 shrink-0 overflow-hidden rounded-xl border bg-slate-50"><Image src={image} alt={product.name} fill unoptimized className="object-contain p-1.5" /></div><div><p className="line-clamp-2 font-bold text-slate-900">{product.name}</p><p className="mt-1 font-mono text-[10px] text-slate-500">ID: {product.id}</p><p className="mt-0.5 text-[11px] text-primary">{product.variants.map((variant) => variant.sku).join(' • ')}</p></div></div></td>
+                <td className="px-4 py-4"><strong>{soldUnits(product)} món bán ra</strong><p className="mt-1 text-xs text-slate-500">{product.reviewCount || 0} đánh giá</p>{product.featured && <span className="mt-2 inline-flex text-[11px] font-semibold text-primary">Đang quảng bá</span>}</td>
+                <td className="px-4 py-4"><Badge className={active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}>{active ? '● Đang bán' : '○ Vô hiệu'}</Badge><p className="mt-2 text-xs text-slate-500">{product.category}</p></td>
+                <td className="px-4 py-4"><strong className={available < 10 ? 'text-amber-600' : 'text-slate-900'}>{available.toLocaleString('vi-VN')}</strong><p className="mt-1 text-xs text-slate-500">{product.variants.length} biến thể</p></td>
+                <td className="px-4 py-4"><strong>{Number.isFinite(price) ? money.format(price) : '—'}</strong>{product.variants[0]?.compareAtPrice && <p className="mt-1 text-xs text-slate-400 line-through">{money.format(product.variants[0].compareAtPrice)}</p>}</td>
+                <td className="relative px-5 py-4 text-right"><div className="inline-flex items-center gap-1"><Button type="button" size="sm" variant="outline" onClick={() => { setEditing(product); setShowForm(true); setOpenMenu(''); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><Pencil /> Sửa</Button><Button type="button" size="icon-sm" variant="outline" aria-label={`Mở hành động ${product.name}`} onClick={() => setOpenMenu((current) => current === product.id ? '' : product.id)}><MoreHorizontal /></Button></div>{openMenu === product.id && <div className="absolute right-5 top-14 z-30 w-52 overflow-hidden rounded-xl border bg-white p-1 text-left shadow-xl"><button type="button" onClick={() => { void onSave(product.id, productPayload(product, { featured: true })); setOpenMenu(''); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium hover:bg-blue-50"><Megaphone className="size-4 text-primary" /> Tạo quảng cáo</button><button type="button" onClick={() => { const value = Number(window.prompt('Nhập phần trăm giảm giá (1-90)', '10')); if (value >= 1 && value <= 90) void onSave(product.id, productPayload(product, { discountPercent: value })); setOpenMenu(''); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium hover:bg-blue-50"><Percent className="size-4 text-primary" /> Đặt giảm giá</button><button type="button" onClick={() => { onToggleActive(product, !active); setOpenMenu(''); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium hover:bg-slate-50"><CircleOff className="size-4" /> {active ? 'Vô hiệu hóa' : 'Kích hoạt lại'}</button><button type="button" onClick={() => { onArchive(product); setOpenMenu(''); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50"><Trash2 className="size-4" /> Xóa sản phẩm</button></div>}</td>
+              </tr>;
+            })}
+          </tbody>
+        </table>
         {!filtered.length && <p className="py-12 text-center text-sm text-muted-foreground">Không tìm thấy sản phẩm phù hợp.</p>}
       </div>
     </section>
   );
 }
 
-function ProductEditor({ product, onSave, onCancel }: { product: Product | null; onSave: (id: string | null, payload: unknown) => Promise<boolean>; onCancel: () => void }) {
+function ProductEditor({ token, product, onSave, onCancel }: { token: string; product: Product | null; onSave: (id: string | null, payload: unknown) => Promise<boolean>; onCancel: () => void }) {
   const first = product?.variants[0];
+  const commerce = product as CommerceProduct | null;
+  const [images, setImages] = useState<string[]>(() => {
+    const existing = commerce?.imageUrls?.filter(Boolean) ?? [];
+    return (existing.length ? existing : product?.imageUrl ? [product.imageUrl] : []).slice(0, 9);
+  });
+  const [imageUrl, setImageUrl] = useState('');
+  const [dragging, setDragging] = useState<number | null>(null);
+  const [galleryError, setGalleryError] = useState('');
+  const [uploading, setUploading] = useState(false);
+
+  const moveImage = (from: number, to: number) => {
+    if (from === to) return;
+    setImages((current) => {
+      const next = [...current];
+      const [moved] = next.splice(from, 1);
+      if (moved) next.splice(to, 0, moved);
+      return next;
+    });
+  };
+
+  const addUrl = () => {
+    const value = imageUrl.trim();
+    if (!value || images.length >= 9) return;
+    setImages((current) => [...current, value]);
+    setImageUrl('');
+    setGalleryError('');
+  };
+
+  const uploadFiles = async (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []).slice(0, 9 - images.length);
+    if (!files.length) return;
+    setUploading(true);
+    try {
+      const uploaded: string[] = [];
+      for (const file of files) {
+        const body = new FormData();
+        body.append('file', file);
+        const response = await fetch(`${API_URL}/admin/media/images`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body });
+        if (!response.ok) throw new Error('Không thể tải ảnh lên máy chủ');
+        const result = await response.json() as { url: string };
+        const uploadedUrl = result.url.startsWith('/') && API_URL.startsWith('http')
+          ? `${new URL(API_URL).origin}${result.url}`
+          : result.url;
+        uploaded.push(uploadedUrl);
+      }
+      setImages((current) => [...current, ...uploaded].slice(0, 9));
+      setGalleryError('');
+    } catch (caught) {
+      setGalleryError(caught instanceof Error ? caught.message : 'Không thể tải ảnh');
+    } finally {
+      setUploading(false);
+      event.target.value = '';
+    }
+  };
+
   const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!images.length) {
+      setGalleryError('Hãy thêm ít nhất một ảnh sản phẩm.');
+      return;
+    }
     const form = new FormData(event.currentTarget);
     const text = (key: string) => formText(form, key);
     const primaryVariant = {
@@ -1266,7 +1479,7 @@ function ProductEditor({ product, onSave, onCancel }: { product: Product | null;
       storage: text('storage') || null,
       price: Number(text('price')),
       compareAtPrice: text('compareAtPrice') ? Number(text('compareAtPrice')) : null,
-      openingStock: product ? first?.available ?? 0 : Number(text('stock')),
+      openingStock: Number(text('stock')),
       lowStockThreshold: Number(text('lowStockThreshold')),
       serialTracked: form.get('serialTracked') === 'on',
     };
@@ -1284,34 +1497,252 @@ function ProductEditor({ product, onSave, onCancel }: { product: Product | null;
       serialTracked: variant.serialTracked,
     })) ?? [];
     const ok = await onSave(product?.id ?? null, {
-      name: text('name'), slug: product?.slug, category: text('category'), description: text('description'), imageUrl: text('imageUrl'),
-      featured: form.get('featured') === 'on', active: true, variants: [primaryVariant, ...remainingVariants],
+      name: text('name'), slug: product?.slug, category: text('category'), description: text('description'), imageUrl: images[0],
+      imageUrls: images, mainImageIndex: 0, featured: form.get('featured') === 'on', active: form.get('active') === 'on', variants: [primaryVariant, ...remainingVariants],
     });
     if (ok) onCancel();
   };
   return (
-    <form key={product?.id ?? 'new'} onSubmit={submit} className="mt-6 rounded-3xl border bg-white p-6 shadow-sm">
-      <div className="flex items-center justify-between gap-3"><div><h3 className="font-bold">{product ? 'Chỉnh sửa sản phẩm' : 'Thêm sản phẩm mới'}</h3><p className="mt-1 text-xs text-muted-foreground">Thông tin bán hàng, SKU, giá và tồn kho</p></div><Button type="button" variant="outline" size="sm" onClick={onCancel}>Đóng</Button></div>
-      <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <Input required name="name" defaultValue={product?.name} placeholder="Tên sản phẩm" />
-        <Input required name="category" defaultValue={product?.category} placeholder="Danh mục" />
-        <Input required name="sku" defaultValue={first?.sku} placeholder="Mã SKU" />
-        <Input required name="variantName" defaultValue={first?.name} placeholder="Tên biến thể" />
-        <Input name="edition" defaultValue={first?.edition || 'Standard'} placeholder="Phiên bản" />
-        <Input name="region" defaultValue={first?.region || 'Asia'} placeholder="Khu vực" />
-        <Input name="storage" defaultValue={first?.storage || ''} placeholder="Dung lượng" />
-        <Input required name="price" type="number" min="0" defaultValue={first?.price} placeholder="Giá bán" />
-        <Input name="compareAtPrice" type="number" min="0" defaultValue={first?.compareAtPrice || ''} placeholder="Giá niêm yết" />
-        <Input required={!product} disabled={Boolean(product)} name="stock" type="number" min="0" defaultValue={first?.available ?? 0} placeholder={product ? 'Tồn kho quản lý tại mục Tồn kho' : 'Tồn đầu kỳ'} />
-        <Input required name="lowStockThreshold" type="number" min="0" defaultValue={first?.lowStockThreshold ?? 5} placeholder="Ngưỡng sắp hết" />
-        <Input required name="imageUrl" type="text" defaultValue={product?.imageUrl} placeholder="URL hoặc đường dẫn /products/..." className="md:col-span-2" />
-        <textarea required name="description" rows={4} defaultValue={product?.description} placeholder="Mô tả sản phẩm" className="rounded-lg border bg-white px-3 py-2 text-sm md:col-span-2 xl:col-span-4" />
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="featured" defaultChecked={product?.featured} /> Sản phẩm nổi bật</label>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="serialTracked" defaultChecked={first?.serialTracked} /> Quản lý serial</label>
-      </div>
+    <form onSubmit={submit} className="mt-6 rounded-3xl border bg-white p-6 shadow-sm">
+      <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[.18em] text-primary">Product workspace</p><h3 className="mt-1 text-xl font-black">{product ? 'Chỉnh sửa sản phẩm' : 'Thêm sản phẩm mới'}</h3><p className="mt-1 text-xs text-muted-foreground">Nội dung chi tiết sẽ hiển thị trực tiếp cho khách hàng.</p></div><Button type="button" variant="outline" size="sm" onClick={onCancel}>Đóng</Button></div>
+      <section className="mt-6 rounded-2xl border bg-slate-50/60 p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h4 className="font-bold">Hình ảnh sản phẩm</h4><p className="mt-1 text-xs text-slate-500">Tối đa 9 ảnh. Kéo ảnh vào ô đầu tiên hoặc nhấn “Đặt làm ảnh chính”.</p></div><label htmlFor="product-image-files" className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border bg-white px-3 text-xs font-semibold text-primary shadow-sm hover:bg-blue-50"><ImagePlus className="size-4" /> {uploading ? 'Đang tải...' : 'Tải ảnh từ máy'}<input id="product-image-files" type="file" accept="image/*" multiple className="sr-only" disabled={uploading || images.length >= 9} onChange={uploadFiles} /></label></div><div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-5 lg:grid-cols-9">{Array.from({ length: 9 }, (_, index) => { const src = images[index]; return src ? <div key={`${src}-${index}`} draggable onDragStart={() => setDragging(index)} onDragEnd={() => setDragging(null)} onDragOver={(event: DragEvent<HTMLDivElement>) => event.preventDefault()} onDrop={(event: DragEvent<HTMLDivElement>) => { event.preventDefault(); if (dragging !== null) moveImage(dragging, index); setDragging(null); }} className={`group relative aspect-square cursor-grab overflow-hidden rounded-xl border-2 bg-white ${index === 0 ? 'border-primary ring-2 ring-blue-100' : 'border-transparent shadow-sm'}`}><Image src={src} alt={`Ảnh sản phẩm ${index + 1}`} fill unoptimized className="object-contain p-1.5" /><div className="absolute inset-x-1 bottom-1 flex justify-center gap-1 opacity-0 transition group-hover:opacity-100"><button type="button" onClick={() => moveImage(index, 0)} className="rounded bg-blue-600 px-1.5 py-1 text-[9px] font-bold text-white">{index === 0 ? 'Ảnh chính' : 'Đặt chính'}</button><button type="button" onClick={() => setImages((current) => current.filter((_, itemIndex) => itemIndex !== index))} className="rounded bg-rose-600 px-1.5 py-1 text-[9px] font-bold text-white">Xóa</button></div>{index === 0 && <span className="absolute left-1 top-1 rounded bg-primary px-1.5 py-0.5 text-[9px] font-bold text-white">MAIN</span>}</div> : <label key={index} htmlFor="product-image-files" className="grid aspect-square cursor-pointer place-items-center rounded-xl border border-dashed bg-white text-slate-300 hover:border-primary hover:text-primary"><ImagePlus className="size-5" /></label>; })}</div><div className="mt-4 flex gap-2"><Input value={imageUrl} onChange={(event) => setImageUrl(event.target.value)} placeholder="Hoặc dán URL/đường dẫn ảnh..." disabled={images.length >= 9} /><Button type="button" variant="outline" onClick={addUrl} disabled={!imageUrl.trim() || images.length >= 9}>Thêm ảnh</Button></div>{galleryError && <p className="mt-2 text-xs font-medium text-rose-600">{galleryError}</p>}</section>
+      <section className="mt-5">
+        <h4 className="font-bold">Thông tin cơ bản</h4>
+        <div className="mt-3 grid gap-4 md:grid-cols-2">
+          <FormField label="Tên sản phẩm">
+            <Input aria-label="Tên sản phẩm" required name="name" defaultValue={product?.name} placeholder="Ví dụ: PlayStation 5 Slim" />
+          </FormField>
+          <FormField label="Danh mục">
+            <Input aria-label="Danh mục" required name="category" defaultValue={product?.category} placeholder="Máy PlayStation" />
+          </FormField>
+          <FormField label="Mô tả sản phẩm" className="md:col-span-2">
+            <Textarea aria-label="Mô tả sản phẩm" required name="description" rows={6} defaultValue={product?.description} placeholder="Mô tả thiết kế, tính năng, đối tượng sử dụng, chính sách đi kèm..." className="min-h-36 text-sm font-normal" />
+          </FormField>
+        </div>
+      </section>
+      <section className="mt-5 rounded-2xl border p-5">
+        <h4 className="font-bold">Thông tin bán hàng</h4>
+        <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <FormField label="Mã SKU"><Input aria-label="Mã SKU" required name="sku" defaultValue={first?.sku} placeholder="PS5-SLIM-STD" /></FormField>
+          <FormField label="Tên biến thể"><Input aria-label="Tên biến thể" required name="variantName" defaultValue={first?.name} placeholder="Standard • 1TB" /></FormField>
+          <FormField label="Phiên bản"><Input aria-label="Phiên bản" name="edition" defaultValue={first?.edition || 'Standard'} placeholder="Standard" /></FormField>
+          <FormField label="Khu vực"><Input aria-label="Khu vực" name="region" defaultValue={first?.region || 'Asia'} placeholder="Asia" /></FormField>
+          <FormField label="Dung lượng"><Input aria-label="Dung lượng" name="storage" defaultValue={first?.storage || ''} placeholder="1TB" /></FormField>
+          <FormField label="Giá bán lẻ"><Input aria-label="Giá bán lẻ" required name="price" type="number" min="0" defaultValue={first?.price} placeholder="13990000" /></FormField>
+          <FormField label="Giá niêm yết"><Input aria-label="Giá niêm yết" name="compareAtPrice" type="number" min="0" defaultValue={first?.compareAtPrice || ''} placeholder="14990000" /></FormField>
+          <FormField label="Hàng có sẵn"><Input aria-label="Hàng có sẵn" required name="stock" type="number" min="0" defaultValue={first?.available ?? 0} placeholder="Tồn kho có thể bán" /></FormField>
+          <FormField label="Ngưỡng sắp hết"><Input aria-label="Ngưỡng sắp hết" required name="lowStockThreshold" type="number" min="0" defaultValue={first?.lowStockThreshold ?? 5} /></FormField>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-5"><label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={commerce?.active !== false} /> Đang bán</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" name="featured" defaultChecked={product?.featured} /> Sản phẩm nổi bật</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" name="serialTracked" defaultChecked={first?.serialTracked} /> Quản lý serial</label></div>
+      </section>
       <div className="mt-5 flex justify-end gap-2"><Button type="button" variant="outline" onClick={onCancel}>Hủy</Button><Button type="submit">{product ? 'Lưu thay đổi' : 'Tạo sản phẩm'}</Button></div>
     </form>
   );
+}
+
+const campaignMeta: Record<MarketingCampaign['type'], { label: string; note: string; color: string }> = {
+  PRODUCT_DISCOUNT: { label: 'Giảm giá sản phẩm', note: 'Áp dụng mức giảm cho sản phẩm được chọn', color: 'bg-blue-50 text-blue-700' },
+  FLASH_SALE: { label: 'Flash Sale', note: 'Khuyến mãi giới hạn trong khung giờ', color: 'bg-rose-50 text-rose-700' },
+  NEW_ARRIVAL: { label: 'Hàng mới về', note: 'Tăng nhận diện cho sản phẩm mới', color: 'bg-violet-50 text-violet-700' },
+  VOUCHER: { label: 'Voucher', note: 'Mã ưu đãi dùng khi thanh toán', color: 'bg-amber-50 text-amber-700' },
+};
+
+function campaignOfferLabel(campaign: MarketingCampaign) {
+  if (campaign.type === 'VOUCHER') return 'Mã ưu đãi';
+  if (campaign.type === 'NEW_ARRIVAL') return campaign.badge || 'Sản phẩm mới';
+  if (campaign.discountAmount && campaign.discountAmount > 0) {
+    return money.format(campaign.discountAmount);
+  }
+  if (campaign.discountPercent !== null && campaign.discountPercent !== undefined) {
+    return `${campaign.discountPercent}%`;
+  }
+  return 'Chưa đặt mức giảm';
+}
+
+function MarketingPanel({ token, products }: { token: string; products: Product[] }) {
+  const [campaigns, setCampaigns] = useState<MarketingCampaign[]>([]);
+  const [showForm, setShowForm] = useState(false);
+  const [campaignType, setCampaignType] = useState<MarketingCampaign['type']>('PRODUCT_DISCOUNT');
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+  const [timeDefaults] = useState(() => {
+    const createdAt = Date.now();
+    return {
+      startsAt: new Date(createdAt + 3_600_000).toISOString().slice(0, 16),
+      endsAt: new Date(createdAt + 7 * 86_400_000).toISOString().slice(0, 16),
+      referenceTime: createdAt,
+    };
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    void adminCommerceRequest<MarketingCampaign[]>('/admin/marketing/campaigns', token)
+      .then((data) => { if (!cancelled) setCampaigns(data); })
+      .catch((caught) => { if (!cancelled) setMessage(caught instanceof Error ? caught.message : 'Không thể tải chiến dịch'); });
+    return () => { cancelled = true; };
+  }, [token]);
+
+  const saveCampaign = async (event: SyntheticEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const startValue = formText(form, 'startsAt');
+    const endValue = formText(form, 'endsAt');
+    const type = formText(form, 'type') as MarketingCampaign['type'];
+    const productId = formText(form, 'productId');
+    const payload = {
+      name: formText(form, 'name'),
+      type,
+      productIds: productId ? [productId] : [],
+      discountPercent: Number(formText(form, 'discountPercent') || 0),
+      discountAmount: Number(formText(form, 'discountAmount') || 0),
+      voucherCode: type === 'VOUCHER' ? formText(form, 'voucherCode').toUpperCase() : null,
+      badge: formText(form, 'badge') || null,
+      startsAt: new Date(startValue).toISOString(),
+      endsAt: new Date(endValue).toISOString(),
+      active: true,
+    };
+    setSaving(true);
+    setMessage('');
+    try {
+      const created = await adminCommerceRequest<MarketingCampaign>('/admin/marketing/campaigns', token, { method: 'POST', body: JSON.stringify(payload) });
+      setCampaigns((current) => [created, ...current]);
+      setShowForm(false);
+      setCampaignType('PRODUCT_DISCOUNT');
+      event.currentTarget.reset();
+      setMessage('Đã tạo chiến dịch mới.');
+    } catch (caught) {
+      setMessage(caught instanceof Error ? caught.message : 'Không thể tạo chiến dịch');
+    } finally { setSaving(false); }
+  };
+
+  const updateCampaign = async (campaign: MarketingCampaign, active: boolean) => {
+    try {
+      const updated = await adminCommerceRequest<MarketingCampaign>(`/admin/marketing/campaigns/${campaign.id}`, token, { method: 'PUT', body: JSON.stringify({ ...campaign, active }) });
+      setCampaigns((current) => current.map((item) => item.id === updated.id ? updated : item));
+    } catch (caught) { setMessage(caught instanceof Error ? caught.message : 'Không thể cập nhật chiến dịch'); }
+  };
+
+  const deleteCampaign = async (campaign: MarketingCampaign) => {
+    if (!window.confirm(`Xóa chiến dịch “${campaign.name}”?`)) return;
+    try {
+      await adminCommerceRequest<void>(`/admin/marketing/campaigns/${campaign.id}`, token, { method: 'DELETE' });
+      setCampaigns((current) => current.filter((item) => item.id !== campaign.id));
+    } catch (caught) { setMessage(caught instanceof Error ? caught.message : 'Không thể xóa chiến dịch'); }
+  };
+
+  const activeCount = campaigns.filter((campaign) => campaign.active).length;
+  return <section>
+    <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-sm text-muted-foreground">Công cụ tăng doanh số theo mô hình Seller Center</p><h2 className="mt-1 text-3xl font-black tracking-tight">Marketing</h2></div><Button onClick={() => setShowForm((current) => !current)}><Megaphone /> Tạo chiến dịch</Button></div>
+    {message && <p className={`mt-5 rounded-xl border p-3 text-sm ${message.startsWith('Đã') ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-amber-200 bg-amber-50 text-amber-700'}`}>{message}</p>}
+    <div className="mt-6 grid gap-4 md:grid-cols-4">{(Object.entries(campaignMeta) as Array<[MarketingCampaign['type'], (typeof campaignMeta)[MarketingCampaign['type']]]>).map(([type, meta]) => <button key={type} type="button" onClick={() => { setCampaignType(type); setShowForm(true); }} className="tech-card rounded-2xl border bg-white p-5 text-left shadow-sm"><span className={`grid size-10 place-items-center rounded-xl ${meta.color}`}>{type === 'FLASH_SALE' ? <Timer className="size-5" /> : type === 'VOUCHER' ? <TicketPercent className="size-5" /> : type === 'NEW_ARRIVAL' ? <PackagePlus className="size-5" /> : <Percent className="size-5" />}</span><strong className="mt-4 block">{meta.label}</strong><p className="mt-2 text-xs leading-5 text-muted-foreground">{meta.note}</p></button>)}</div>
+    {showForm && (
+      <form onSubmit={saveCampaign} className="mt-6 rounded-3xl border bg-white p-6 shadow-sm">
+        <div className="flex items-center justify-between">
+          <div><h3 className="font-bold">Thiết lập khuyến mãi</h3><p className="mt-1 text-xs text-muted-foreground">Chọn hình thức, sản phẩm và thời gian áp dụng.</p></div>
+          <Button type="button" size="sm" variant="outline" onClick={() => setShowForm(false)}>Đóng</Button>
+        </div>
+        <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <FormField label="Tên chiến dịch"><Input aria-label="Tên chiến dịch" required name="name" placeholder="Flash Sale cuối tuần" /></FormField>
+          <FormField label="Hình thức">
+            <select aria-label="Hình thức" name="type" required value={campaignType} onChange={(event) => setCampaignType(event.target.value as MarketingCampaign['type'])} className="h-10 w-full rounded-lg border bg-white px-3 text-sm font-normal">{Object.entries(campaignMeta).map(([value, meta]) => <option key={value} value={value}>{meta.label}</option>)}</select>
+          </FormField>
+          <FormField label="Sản phẩm">
+            <select aria-label="Sản phẩm áp dụng" name="productId" className="h-10 w-full rounded-lg border bg-white px-3 text-sm font-normal"><option value="">Toàn cửa hàng</option>{products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}</select>
+          </FormField>
+          <FormField label="Mức giảm (%)"><Input aria-label="Mức giảm phần trăm" required name="discountPercent" type="number" min="0" max="90" defaultValue="10" /></FormField>
+          <FormField label="Số tiền giảm (₫)"><Input aria-label="Số tiền giảm" name="discountAmount" type="number" min="0" defaultValue="0" /></FormField>
+          <FormField label="Mã voucher"><Input aria-label="Mã voucher" name="voucherCode" placeholder="PLAY10" /></FormField>
+          <FormField label="Nhãn hiển thị"><Input aria-label="Nhãn hiển thị" name="badge" placeholder="FLASH SALE / HÀNG MỚI" /></FormField>
+          <FormField label="Bắt đầu"><Input aria-label="Thời gian bắt đầu" required name="startsAt" type="datetime-local" defaultValue={timeDefaults.startsAt} /></FormField>
+          <FormField label="Kết thúc"><Input aria-label="Thời gian kết thúc" required name="endsAt" type="datetime-local" defaultValue={timeDefaults.endsAt} /></FormField>
+        </div>
+        <div className="mt-5 flex justify-end"><Button disabled={saving} type="submit">{saving && <Loader2 className="animate-spin" />} Tạo và kích hoạt</Button></div>
+      </form>
+    )}
+    <div className="mt-6 grid gap-4 sm:grid-cols-3"><Metric icon={Megaphone} label="Đang hoạt động" value={String(activeCount)} note={`${campaigns.length} chiến dịch đã tạo`} /><Metric icon={Timer} label="Flash Sale" value={String(campaigns.filter((item) => item.type === 'FLASH_SALE').length)} note="Chiến dịch giới hạn giờ" /><Metric icon={TicketPercent} label="Voucher" value={String(campaigns.filter((item) => item.type === 'VOUCHER').length)} note="Mã giảm giá đang quản lý" /></div>
+    <div className="mt-6 overflow-x-auto rounded-3xl border bg-white shadow-sm"><table className="w-full min-w-[920px] text-left text-sm"><thead className="border-b bg-slate-50 text-xs text-slate-500"><tr><th className="p-4">Chiến dịch</th><th className="p-4">Hình thức</th><th className="p-4">Ưu đãi</th><th className="p-4">Thời gian</th><th className="p-4">Trạng thái</th><th className="p-4 text-right">Hành động</th></tr></thead><tbody>{campaigns.map((campaign) => { const running = campaign.active && new Date(campaign.startsAt).getTime() <= timeDefaults.referenceTime && new Date(campaign.endsAt).getTime() >= timeDefaults.referenceTime; return <tr key={campaign.id} className="border-b last:border-0"><td className="p-4"><strong>{campaign.name}</strong><p className="mt-1 font-mono text-[10px] text-slate-400">{campaign.id}</p>{campaign.badge && <Badge className="mt-2 bg-violet-50 text-violet-700">{campaign.badge}</Badge>}</td><td className="p-4"><Badge className={campaignMeta[campaign.type].color}>{campaignMeta[campaign.type].label}</Badge></td><td className="p-4"><strong>{campaignOfferLabel(campaign)}</strong>{campaign.voucherCode && <p className="mt-1 font-mono text-xs text-primary">{campaign.voucherCode}</p>}</td><td className="p-4 text-xs"><p>{new Date(campaign.startsAt).toLocaleString('vi-VN')}</p><p className="mt-1 text-slate-400">đến {new Date(campaign.endsAt).toLocaleString('vi-VN')}</p></td><td className="p-4"><Badge className={running ? 'bg-emerald-100 text-emerald-700' : campaign.active ? 'bg-blue-100 text-blue-700' : 'bg-slate-200 text-slate-600'}>{running ? 'Đang chạy' : campaign.active ? 'Đã lên lịch' : 'Tạm dừng'}</Badge></td><td className="p-4 text-right"><Button size="sm" variant="outline" onClick={() => void updateCampaign(campaign, !campaign.active)}>{campaign.active ? 'Tạm dừng' : 'Kích hoạt'}</Button><Button size="icon-sm" variant="ghost" className="ml-1 text-rose-600" aria-label={`Xóa ${campaign.name}`} onClick={() => void deleteCampaign(campaign)}><Trash2 /></Button></td></tr>; })}</tbody></table>{!campaigns.length && <p className="py-12 text-center text-sm text-muted-foreground">Chưa có chiến dịch. Hãy tạo chương trình marketing đầu tiên.</p>}</div>
+  </section>;
+}
+
+function AffiliatePanel({ token, products }: { token: string; products: Product[] }) {
+  const [configs, setConfigs] = useState<AffiliateConfig[]>([]);
+  const [showForm, setShowForm] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    void adminCommerceRequest<AffiliateConfig[]>('/admin/affiliates', token)
+      .then((data) => { if (!cancelled) setConfigs(data); })
+      .catch((caught) => { if (!cancelled) setMessage(caught instanceof Error ? caught.message : 'Không thể tải liên kết'); });
+    return () => { cancelled = true; };
+  }, [token]);
+
+  const createConfig = async (event: SyntheticEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const productId = formText(form, 'productId');
+    const product = products.find((item) => item.id === productId);
+    const payload = {
+      productId,
+      productName: product?.name ?? '',
+      kocName: formText(form, 'kocName'),
+      kocCode: formText(form, 'kocCode').toUpperCase(),
+      commissionRate: Number(formText(form, 'commissionRate')),
+      active: true,
+    };
+    setSaving(true);
+    setMessage('');
+    try {
+      const created = await adminCommerceRequest<AffiliateConfig>('/admin/affiliates', token, { method: 'POST', body: JSON.stringify(payload) });
+      setConfigs((current) => [created, ...current]);
+      setShowForm(false);
+      event.currentTarget.reset();
+      setMessage('Đã tạo chính sách tiếp thị liên kết.');
+    } catch (caught) { setMessage(caught instanceof Error ? caught.message : 'Không thể tạo liên kết'); }
+    finally { setSaving(false); }
+  };
+
+  const toggleConfig = async (config: AffiliateConfig) => {
+    try {
+      const updated = await adminCommerceRequest<AffiliateConfig>(`/admin/affiliates/${config.id}`, token, { method: 'PUT', body: JSON.stringify({ ...config, active: !config.active }) });
+      setConfigs((current) => current.map((item) => item.id === updated.id ? updated : item));
+    } catch (caught) { setMessage(caught instanceof Error ? caught.message : 'Không thể cập nhật liên kết'); }
+  };
+
+  const deleteConfig = async (config: AffiliateConfig) => {
+    if (!window.confirm(`Xóa chính sách của ${config.kocName}?`)) return;
+    try {
+      await adminCommerceRequest<void>(`/admin/affiliates/${config.id}`, token, { method: 'DELETE' });
+      setConfigs((current) => current.filter((item) => item.id !== config.id));
+    } catch (caught) { setMessage(caught instanceof Error ? caught.message : 'Không thể xóa liên kết'); }
+  };
+
+  const active = configs.filter((config) => config.active);
+  const estimated = configs.reduce((sum, config) => sum + (config.totalCommission ?? 0), 0);
+  return <section>
+    <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-sm text-muted-foreground">Quản lý mức hoa hồng cho KOC và người chia sẻ</p><h2 className="mt-1 text-3xl font-black tracking-tight">Tiếp thị liên kết</h2></div><Button onClick={() => setShowForm((current) => !current)}><Link2 /> Tạo liên kết</Button></div>
+    {message && <p className={`mt-5 rounded-xl border p-3 text-sm ${message.startsWith('Đã') ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-amber-200 bg-amber-50 text-amber-700'}`}>{message}</p>}
+    <div className="mt-6 grid gap-4 sm:grid-cols-3"><Metric icon={Users} label="Đối tác đang hoạt động" value={String(new Set(active.map((item) => item.kocCode)).size)} note={`${configs.length} cấu hình hoa hồng`} /><Metric icon={TrendingUp} label="Đơn từ liên kết" value={String(configs.reduce((sum, item) => sum + (item.totalOrders ?? 0), 0))} note="Số đơn đã ghi nhận" /><Metric icon={CircleDollarSign} label="Hoa hồng phát sinh" value={money.format(estimated)} note="Tổng chi phí affiliate" /></div>
+    {showForm && (
+      <form onSubmit={createConfig} className="mt-6 rounded-3xl border bg-white p-6 shadow-sm">
+        <div className="flex items-center justify-between">
+          <div><h3 className="font-bold">Cấu hình hoa hồng</h3><p className="mt-1 text-xs text-muted-foreground">Mỗi sản phẩm có thể có mức hoa hồng riêng cho từng KOC.</p></div>
+          <Button type="button" size="sm" variant="outline" onClick={() => setShowForm(false)}>Đóng</Button>
+        </div>
+        <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <FormField label="Sản phẩm">
+            <select aria-label="Sản phẩm tiếp thị liên kết" required name="productId" className="h-10 w-full rounded-lg border bg-white px-3 text-sm font-normal"><option value="">Chọn sản phẩm</option>{products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}</select>
+          </FormField>
+          <FormField label="Tên KOC/đối tác"><Input aria-label="Tên KOC hoặc đối tác" required name="kocName" placeholder="Nguyễn Creator" /></FormField>
+          <FormField label="Mã giới thiệu"><Input aria-label="Mã giới thiệu" required name="kocCode" placeholder="NGUYENPS" /></FormField>
+          <FormField label="Hoa hồng (%)"><Input aria-label="Phần trăm hoa hồng" required name="commissionRate" type="number" min="0.1" max="50" step="0.1" defaultValue="5" /></FormField>
+        </div>
+        <div className="mt-5 flex justify-end"><Button disabled={saving} type="submit">{saving && <Loader2 className="animate-spin" />} Lưu chính sách</Button></div>
+      </form>
+    )}
+    <div className="mt-6 overflow-x-auto rounded-3xl border bg-white shadow-sm"><table className="w-full min-w-[980px] text-left text-sm"><thead className="border-b bg-slate-50 text-xs text-slate-500"><tr><th className="p-4">KOC / Mã</th><th className="p-4">Sản phẩm</th><th className="p-4">Hoa hồng</th><th className="p-4">Lượt nhấp</th><th className="p-4">Đơn hàng</th><th className="p-4">Trạng thái</th><th className="p-4 text-right">Hành động</th></tr></thead><tbody>{configs.map((config) => <tr key={config.id} className="border-b last:border-0"><td className="p-4"><strong>{config.kocName}</strong><p className="mt-1 font-mono text-xs text-primary">{config.kocCode}</p></td><td className="p-4"><strong>{config.productName}</strong><p className="mt-1 font-mono text-[10px] text-slate-400">{config.productId}</p></td><td className="p-4"><strong className="text-primary">{config.commissionRate}%</strong><p className="mt-1 text-xs text-slate-500">Hiển thị tại nút chia sẻ</p></td><td className="p-4">{config.totalClicks ?? 0}</td><td className="p-4">{config.totalOrders ?? 0}</td><td className="p-4"><Badge className={config.active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}>{config.active ? 'Đang bật' : 'Tạm dừng'}</Badge></td><td className="p-4 text-right"><Button size="sm" variant="outline" onClick={() => void toggleConfig(config)}>{config.active ? 'Tạm dừng' : 'Kích hoạt'}</Button><Button size="icon-sm" variant="ghost" className="ml-1 text-rose-600" aria-label={`Xóa liên kết ${config.kocCode}`} onClick={() => void deleteConfig(config)}><Trash2 /></Button></td></tr>)}</tbody></table>{!configs.length && <p className="py-12 text-center text-sm text-muted-foreground">Chưa có cấu hình affiliate. Hãy tạo mức hoa hồng đầu tiên.</p>}</div>
+  </section>;
 }
 
 function SerialPanel({

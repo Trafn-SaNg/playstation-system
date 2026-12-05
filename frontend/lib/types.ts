@@ -19,10 +19,53 @@ export type Product = {
   category: string;
   description: string;
   imageUrl: string;
+  imageUrls?: string[];
+  mainImageIndex?: number;
   featured: boolean;
+  active?: boolean;
+  soldUnits?: number;
   averageRating: number;
   reviewCount: number;
   variants: Variant[];
+};
+
+export type MarketingCampaign = {
+  id: string;
+  name: string;
+  type: 'PRODUCT_DISCOUNT' | 'FLASH_SALE' | 'NEW_ARRIVAL' | 'VOUCHER';
+  productIds: string[];
+  discountPercent?: number | null;
+  discountAmount?: number | null;
+  voucherCode?: string | null;
+  badge?: string | null;
+  startsAt?: string | null;
+  endsAt?: string | null;
+  active: boolean;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+};
+
+export type AffiliateProgram = {
+  id: string;
+  kocCode: string;
+  kocName: string;
+  productId: string;
+  productName?: string | null;
+  commissionRate: number;
+  active: boolean;
+  totalClicks?: number;
+  totalOrders?: number;
+  totalCommission?: number;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+};
+
+export type AffiliateQuote = {
+  productId: string;
+  enabled: boolean;
+  commissionRate: number;
+  estimatedCommission: number;
+  currency: string;
 };
 
 export type CartItem = {
