@@ -164,7 +164,7 @@ export function ProductDetailClient({
   }, [product.id, variant]);
 
   if (!variant) return (
-    <main className="min-h-screen bg-background">
+    <main className="motion-page min-h-screen bg-background">
       <StoreHeader />
       <section className="mx-auto grid min-h-[55vh] max-w-3xl place-items-center px-5 text-center">
         <div className="rounded-3xl border bg-card p-10 shadow-sm">
@@ -244,7 +244,7 @@ export function ProductDetailClient({
         wishlistCount={wishlist.items.length}
       />
       <div className="mx-auto max-w-7xl px-5 py-6 sm:px-8">
-        <nav className="flex items-center gap-1 text-xs text-muted-foreground">
+        <nav data-reveal="down" aria-label="Đường dẫn sản phẩm" className="flex items-center gap-1 text-xs text-muted-foreground">
           <Link href="/">Trang chủ</Link>
           <ChevronRight className="size-3" />
           <span>{product.category}</span>
@@ -253,7 +253,7 @@ export function ProductDetailClient({
         </nav>
         <section className="mt-6 grid gap-10 lg:grid-cols-[1.02fr_.98fr]">
           <div data-reveal="left">
-            <div data-spotlight className="tech-frame relative aspect-square overflow-hidden rounded-[2rem] bg-gradient-to-br from-slate-50 to-blue-50 p-10">
+            <div data-spotlight data-tilt="soft" className="tech-frame motion-border-flow relative aspect-square overflow-hidden rounded-[2rem] bg-gradient-to-br from-slate-50 to-blue-50 p-10">
               <Badge className="absolute left-5 top-5 z-10 bg-white text-[#07132f]">
                 Chính hãng Sony
               </Badge>
@@ -262,7 +262,7 @@ export function ProductDetailClient({
                 unoptimized
                 fill
                 sizes="(max-width: 1024px) 100vw, 50vw"
-                className={`tech-float object-contain p-10 mix-blend-multiply transition duration-500 ${galleryItems[galleryIndex]?.fallback ? galleryItems[galleryIndex].viewClass : ''}`}
+                className={`motion-gallery-swap tech-float object-contain p-10 mix-blend-multiply transition duration-500 ${galleryItems[galleryIndex]?.fallback ? galleryItems[galleryIndex].viewClass : ''}`}
                 src={galleryItems[galleryIndex]?.src ?? product.imageUrl}
                 alt={`${product.name} — ${galleryItems[galleryIndex]?.label ?? 'Mặt trước'}`}
               />
@@ -270,7 +270,7 @@ export function ProductDetailClient({
                 {galleryItems[galleryIndex]?.label} · {galleryIndex + 1}/{galleryItems.length}
               </div>
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="motion-stagger mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
               {galleryItems.map((item, index) => (
                 <button
                   type="button"
@@ -278,7 +278,8 @@ export function ProductDetailClient({
                   onClick={() => setGalleryIndex(index)}
                   aria-pressed={galleryIndex === index}
                   aria-label={`Xem ảnh ${item.label}`}
-                  className={`group overflow-hidden rounded-xl border p-1.5 text-xs transition ${galleryIndex === index ? 'border-primary bg-blue-50 text-primary ring-1 ring-primary/20' : 'text-muted-foreground hover:border-primary/40 hover:text-primary'}`}
+                  data-active={galleryIndex === index}
+                  className={`motion-lift motion-press group overflow-hidden rounded-xl border p-1.5 text-xs transition ${galleryIndex === index ? 'border-primary bg-blue-50 text-primary ring-1 ring-primary/20' : 'text-muted-foreground hover:border-primary/40 hover:text-primary'}`}
                 >
                   <span className="relative block aspect-[1.7] overflow-hidden rounded-lg bg-gradient-to-br from-slate-50 to-blue-50">
                     <Image
@@ -319,12 +320,14 @@ export function ProductDetailClient({
             </p>
             <div className="mt-7">
               <p className="text-sm font-bold">Chọn phiên bản</p>
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div className="motion-stagger mt-3 grid gap-3 sm:grid-cols-2">
                 {product.variants.map((item) => (
                   <button
                     key={item.id}
                     onClick={() => setVariantId(item.id)}
-                    className={`tech-card relative rounded-2xl border p-4 text-left ${variant.id === item.id ? 'border-primary bg-blue-50 ring-1 ring-primary' : ''}`}
+                    data-spotlight
+                    data-active={variant.id === item.id}
+                    className={`tech-card motion-lift motion-press relative rounded-2xl border p-4 text-left ${variant.id === item.id ? 'border-primary bg-blue-50 ring-1 ring-primary' : ''}`}
                   >
                     <strong className="block text-sm">{item.name}</strong>
                     <span className="mt-1 block text-xs text-muted-foreground">
@@ -337,7 +340,7 @@ export function ProductDetailClient({
                 ))}
               </div>
             </div>
-            <div data-spotlight className="tech-card tech-panel relative mt-7 rounded-3xl border bg-card p-5">
+            <div data-spotlight className="tech-card tech-panel motion-sheen relative mt-7 overflow-hidden rounded-3xl border bg-card p-5">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <p className="text-sm text-muted-foreground">Giá bán</p>
@@ -358,7 +361,7 @@ export function ProductDetailClient({
                 <Button
                   disabled={variant.available < 1}
                   onClick={add}
-                  className="tech-button col-span-3 h-12 rounded-xl text-base font-bold sm:col-span-1"
+                  className="tech-button motion-press motion-sheen col-span-3 h-12 overflow-hidden rounded-xl text-base font-bold sm:col-span-1"
                 >
                   <ShoppingBag /> Thêm vào giỏ
                 </Button>
@@ -366,11 +369,11 @@ export function ProductDetailClient({
                   onClick={() => compare.toggle(product)}
                   variant="outline"
                   size="icon-lg"
-                  className={
+                  className={`motion-press ${
                     compare.has(product.id)
                       ? 'border-primary bg-blue-50 text-primary'
                       : ''
-                  }
+                  }`}
                   aria-label="Thêm vào danh sách so sánh"
                 >
                   <GitCompareArrows />
@@ -378,11 +381,11 @@ export function ProductDetailClient({
                 <Popover onOpenChange={(open) => { if (open) setShareMessage(''); }}>
                   <PopoverTrigger
                     aria-label="Chia sẻ và xem hoa hồng tiếp thị liên kết"
-                    className="inline-flex size-12 items-center justify-center rounded-xl border bg-background text-foreground shadow-xs outline-none transition hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                    className="motion-press inline-flex size-12 items-center justify-center rounded-xl border bg-background text-foreground shadow-xs outline-none transition hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                   >
                     <Share2 className="size-5" />
                   </PopoverTrigger>
-                  <PopoverContent align="end" sideOffset={10} className="w-[min(22rem,calc(100vw-2rem))] rounded-2xl p-4">
+                  <PopoverContent align="end" sideOffset={10} className="motion-panel w-[min(22rem,calc(100vw-2rem))] rounded-2xl p-4">
                     <PopoverHeader>
                       <PopoverTitle className="flex items-center gap-2 font-bold">
                         <BadgePercent className="size-4 text-primary" /> Tiếp thị liên kết
@@ -407,8 +410,8 @@ export function ProductDetailClient({
                     </div>
                     <p className="text-[11px] leading-5 text-muted-foreground">Hoa hồng được tính theo giá của phiên bản đang chọn và có thể thay đổi theo chiến dịch.</p>
                     <div className="grid grid-cols-2 gap-2">
-                      <Button type="button" size="sm" onClick={shareProduct}><Share2 /> Chia sẻ ngay</Button>
-                      <Button type="button" size="sm" variant="outline" onClick={copyShareLink}><Copy /> Sao chép link</Button>
+                      <Button type="button" size="sm" className="motion-press" onClick={shareProduct}><Share2 /> Chia sẻ ngay</Button>
+                      <Button type="button" size="sm" variant="outline" className="motion-press" onClick={copyShareLink}><Copy /> Sao chép link</Button>
                     </div>
                     {shareMessage && <output className="block text-xs font-medium text-emerald-600">{shareMessage}</output>}
                   </PopoverContent>
@@ -417,11 +420,11 @@ export function ProductDetailClient({
                   onClick={() => wishlist.toggle(product)}
                   variant="outline"
                   size="icon-lg"
-                  className={
+                  className={`motion-press ${
                     wishlist.has(product.id)
                       ? 'border-rose-300 text-rose-500'
                       : ''
-                  }
+                  }`}
                   aria-label="Thêm vào yêu thích"
                 >
                   <Heart
@@ -432,7 +435,7 @@ export function ProductDetailClient({
               <Button
                 type="button"
                 variant="outline"
-                className="mt-3 h-11 w-full rounded-xl border-primary/30 text-primary hover:bg-blue-50"
+                className="motion-press mt-3 h-11 w-full rounded-xl border-primary/30 text-primary hover:bg-blue-50"
                 onClick={() => openStoreChat({
                   productId: product.id,
                   productName: product.name,
@@ -469,7 +472,7 @@ export function ProductDetailClient({
                   <div
                     key={label as string}
                     data-reveal="up"
-                    className="flex items-center gap-2 rounded-xl bg-muted/60 p-3 text-xs font-medium"
+                    className="motion-lift flex items-center gap-2 rounded-xl bg-muted/60 p-3 text-xs font-medium"
                   >
                     <I className="size-4 text-primary" />
                     {label as string}
@@ -480,7 +483,7 @@ export function ProductDetailClient({
           </div>
         </section>
 
-        <Tabs defaultValue="details" className="mt-14">
+        <Tabs defaultValue="details" data-reveal="up" className="mt-14">
           <TabsList variant="line" className="h-11 gap-6">
             <TabsTrigger value="details">Thông tin chi tiết</TabsTrigger>
             <TabsTrigger value="specs">Thông số</TabsTrigger>
@@ -490,15 +493,15 @@ export function ProductDetailClient({
           </TabsList>
           <TabsContent
             value="details"
-            className="mt-6 rounded-3xl border bg-card p-7 leading-7 text-muted-foreground"
+            className="motion-panel mt-6 rounded-3xl border bg-card p-7 leading-7 text-muted-foreground"
           >
             Sản phẩm được phân phối chính hãng, mỗi máy được quản lý theo serial
             từ lúc nhập kho đến khi giao cho khách. Bộ phận kỹ thuật kiểm tra
             ngoại hình, phụ kiện và cập nhật thời hạn bảo hành trước khi xuất
             kho.
           </TabsContent>
-          <TabsContent value="specs" className="mt-6">
-            <div className="grid overflow-hidden rounded-3xl border sm:grid-cols-2">
+          <TabsContent value="specs" className="motion-panel mt-6">
+            <div className="motion-stagger grid overflow-hidden rounded-3xl border sm:grid-cols-2">
               {[
                 ['Phiên bản', variant.edition],
                 ['Khu vực', variant.region],
@@ -519,11 +522,11 @@ export function ProductDetailClient({
           </TabsContent>
           <TabsContent
             value="reviews"
-            className="mt-6 grid gap-6 lg:grid-cols-[.7fr_1.3fr]"
+            className="motion-panel mt-6 grid gap-6 lg:grid-cols-[.7fr_1.3fr]"
           >
             <form
               onSubmit={submitReview}
-              className="h-fit rounded-3xl border bg-card p-6"
+              className="motion-border-flow h-fit rounded-3xl border bg-card p-6"
             >
               <h3 className="font-bold">Viết đánh giá</h3>
               <div className="mt-4 grid gap-3">
@@ -552,16 +555,16 @@ export function ProductDetailClient({
                   name="comment"
                   placeholder="Chia sẻ trải nghiệm của bạn"
                 />
-                <Button type="submit">Gửi đánh giá</Button>
+                <Button type="submit" className="motion-press">Gửi đánh giá</Button>
               </div>
             </form>
-            <div className="space-y-3">
+            <div className="motion-stagger space-y-3">
               {reviews.length ? (
                 reviews.map((review) => (
                   <article
                     key={review.id}
                     data-spotlight
-                    className="tech-card relative rounded-2xl border bg-card p-5"
+                    className="tech-card motion-lift relative rounded-2xl border bg-card p-5"
                   >
                     <div className="flex justify-between gap-3">
                       <div>

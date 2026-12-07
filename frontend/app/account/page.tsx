@@ -302,8 +302,8 @@ export default function AccountPage() {
 
   if (restoring)
     return (
-      <main className="grid min-h-screen place-items-center bg-muted/30">
-        <div className="text-center">
+      <main className="motion-page grid min-h-screen place-items-center bg-muted/30">
+        <div aria-live="polite" data-reveal="scale" className="motion-border-flow rounded-3xl border bg-card px-10 py-8 text-center shadow-lg">
           <Loader2 className="mx-auto size-8 animate-spin text-primary" />
           <p className="mt-3 text-sm text-muted-foreground">
             Đang khôi phục phiên đăng nhập...
@@ -314,7 +314,7 @@ export default function AccountPage() {
 
   if (!profile)
     return (
-      <main className="min-h-screen bg-muted/30">
+      <main className="motion-page min-h-screen bg-muted/30">
         <StoreHeader />
         <div className="mx-auto grid max-w-6xl gap-8 px-5 py-12 lg:grid-cols-[1fr_.8fr] sm:px-8">
           <section data-reveal="left" className="tech-surface relative overflow-hidden rounded-[2rem] bg-[#07132f] p-8 text-white sm:p-12">
@@ -333,7 +333,7 @@ export default function AccountPage() {
                 <br />
                 Một tài khoản.
               </h1>
-              <div className="mt-9 grid gap-4 sm:grid-cols-2">
+              <div className="motion-stagger mt-9 grid gap-4 sm:grid-cols-2">
                 {[
                   [Boxes, 'Theo dõi đơn hàng'],
                   [Award, 'Tích điểm thành viên'],
@@ -344,7 +344,7 @@ export default function AccountPage() {
                   return (
                     <div
                       key={label as string}
-                      className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm"
+                      className="motion-lift flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm transition-colors hover:bg-white/10"
                     >
                       <I className="size-5 text-blue-300" />
                       {label as string}
@@ -358,7 +358,7 @@ export default function AccountPage() {
             onSubmit={authenticate}
             data-reveal="right"
             data-spotlight
-            className="tech-card relative h-fit rounded-[2rem] border bg-card p-7 shadow-xl sm:p-9"
+            className="tech-card motion-border-flow relative h-fit rounded-[2rem] border bg-card p-7 shadow-xl sm:p-9"
           >
             <p className="text-xs font-bold uppercase tracking-[.18em] text-primary">
               Cổng đăng nhập PlayStation System
@@ -393,11 +393,11 @@ export default function AccountPage() {
               />
             </div>
             {error && (
-              <p className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
+              <p role="alert" data-reveal="down" className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
                 {error}
               </p>
             )}
-            <Button type="submit" disabled={busy} className="mt-6 h-11 w-full">
+            <Button type="submit" disabled={busy} className="motion-press motion-sheen mt-6 h-11 w-full">
               {busy ? (
                 <>
                   <Loader2 className="animate-spin" /> Đang xử lý...
@@ -414,7 +414,7 @@ export default function AccountPage() {
                 setMode(mode === 'login' ? 'register' : 'login');
                 setError('');
               }}
-              className="mt-5 w-full text-sm font-medium text-primary"
+              className="motion-press mt-5 w-full rounded-lg py-2 text-sm font-medium text-primary transition-colors hover:bg-blue-50"
             >
               {mode === 'login'
                 ? 'Chưa có tài khoản? Đăng ký'
@@ -426,10 +426,10 @@ export default function AccountPage() {
     );
 
   return (
-    <main className="min-h-screen bg-muted/30">
+    <main className="motion-page min-h-screen bg-muted/30">
       <StoreHeader />
       <div className="mx-auto max-w-7xl px-5 py-9 sm:px-8">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+        <div data-reveal="down" className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-[.18em] text-primary">
               Member dashboard
@@ -443,6 +443,7 @@ export default function AccountPage() {
           </div>
           <Button
             variant="outline"
+            className="motion-lift motion-press"
             onClick={() => {
               clearAuthSession();
               setProfile(null);
@@ -458,7 +459,7 @@ export default function AccountPage() {
             <LogOut /> Đăng xuất
           </Button>
         </div>
-        <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="motion-stagger mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Metric
             icon={Award}
             label="Hạng thành viên"
@@ -484,10 +485,10 @@ export default function AccountPage() {
             note="Kết nối cùng CSKH"
           />
         </div>
-        {success && <p className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700"><CheckCircle2 className="mr-2 inline size-4" />{success}</p>}
-        {error && <p className="mt-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700"><XCircle className="mr-2 inline size-4" />{error}</p>}
-        <Tabs defaultValue="orders" className="mt-7">
-          <TabsList className="h-10 max-w-full overflow-x-auto">
+        {success && <output data-reveal="down" className="motion-border-flow mt-5 block rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700"><CheckCircle2 className="mr-2 inline size-4" />{success}</output>}
+        {error && <p role="alert" data-reveal="down" className="motion-border-flow mt-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700"><XCircle className="mr-2 inline size-4" />{error}</p>}
+        <Tabs defaultValue="orders" data-reveal="up" className="mt-7">
+          <TabsList className="motion-lift h-10 max-w-full overflow-x-auto shadow-sm">
             <TabsTrigger value="orders">Đơn hàng</TabsTrigger>
             <TabsTrigger value="vouchers">Ưu đãi</TabsTrigger>
             <TabsTrigger value="warranty">Bảo hành</TabsTrigger>
@@ -495,7 +496,7 @@ export default function AccountPage() {
             <TabsTrigger value="profile">Hồ sơ</TabsTrigger>
           </TabsList>
           <TabsContent value="orders" className="mt-5">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+            <div className="motion-stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
               {orderStages.map(({ value, label, description, icon: Icon }) => {
                 const count = orders.filter((order) => stageStatuses[value].includes(order.status)).length;
                 return (
@@ -503,7 +504,8 @@ export default function AccountPage() {
                     key={value}
                     type="button"
                     onClick={() => setOrderStage(value)}
-                    className={`rounded-2xl border p-4 text-left transition ${orderStage === value ? 'border-primary bg-blue-50 shadow-sm' : 'bg-card hover:border-blue-200'}`}
+                    aria-pressed={orderStage === value}
+                    className={`motion-lift motion-press rounded-2xl border p-4 text-left transition-all duration-300 ${orderStage === value ? 'border-primary bg-blue-50 shadow-md' : 'bg-card hover:border-blue-200 hover:bg-blue-50/40'}`}
                   >
                     <span className="flex items-start justify-between gap-3">
                       <span className={`grid size-10 place-items-center rounded-xl ${orderStage === value ? 'bg-primary text-white' : 'bg-muted text-muted-foreground'}`}>
@@ -528,13 +530,13 @@ export default function AccountPage() {
                   <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
                   <Input aria-label="Tìm đơn hàng" value={orderSearch} onChange={(event) => setOrderSearch(event.target.value)} className="pl-9" placeholder="Tìm mã đơn, sản phẩm, SKU..." />
                 </div>
-                <Button type="button" size="sm" variant="outline" onClick={() => sessionToken && api.customerOrders(sessionToken).then(setOrders).catch((caught) => setError(caught instanceof Error ? caught.message : 'Không thể làm mới đơn hàng'))}>
+                <Button type="button" size="sm" variant="outline" className="motion-press" onClick={() => sessionToken && api.customerOrders(sessionToken).then(setOrders).catch((caught) => setError(caught instanceof Error ? caught.message : 'Không thể làm mới đơn hàng'))}>
                   <RefreshCw /> Làm mới
                 </Button>
               </div>
             </div>
 
-            <div className="mt-4 space-y-4">
+            <div className="motion-stagger mt-4 space-y-4">
               {filteredOrders.length ? (
                 filteredOrders.map((order) => (
                     <OrderCard
@@ -560,31 +562,32 @@ export default function AccountPage() {
           <TabsContent value="vouchers" className="mt-5">
             <div className="mb-5 flex items-end justify-between gap-4">
               <div><h3 className="font-bold">Kho ưu đãi của shop</h3><p className="mt-1 text-xs text-muted-foreground">Chọn mã phù hợp và nhập tại bước thanh toán.</p></div>
-              <Link href="/cart" className="text-sm font-semibold text-primary">Đến giỏ hàng</Link>
+              <Link href="/cart" className="motion-press rounded-lg px-2 py-1 text-sm font-semibold text-primary hover:bg-blue-50">Đến giỏ hàng</Link>
             </div>
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="motion-stagger grid gap-4 md:grid-cols-2">
               {coupons.map((coupon) => (
-                <article key={coupon.code} className="relative overflow-hidden rounded-2xl border bg-card p-5 shadow-sm">
+                <article key={coupon.code} data-spotlight className="motion-lift motion-sheen relative overflow-hidden rounded-2xl border bg-card p-5 shadow-sm">
                   <div className="absolute inset-y-0 left-0 w-1.5 bg-primary" />
                   <div className="flex items-start justify-between gap-4">
                     <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-primary"><Gift className="size-5" /></span>
                     <div className="min-w-0 flex-1"><strong className="text-lg text-primary">{coupon.code}</strong><p className="mt-1 text-sm">{coupon.description}</p><p className="mt-2 text-xs text-muted-foreground">Đơn tối thiểu {money.format(coupon.minimumOrder)}{coupon.endsAt ? ` • HSD ${new Date(coupon.endsAt).toLocaleDateString('vi-VN')}` : ''}</p></div>
                   </div>
                   <div className="mt-4 flex justify-end gap-2">
-                    <Button type="button" size="sm" variant="outline" onClick={async () => { await navigator.clipboard.writeText(coupon.code); setSuccess(`Đã sao chép mã ${coupon.code}.`); }}><Clipboard /> Sao chép mã</Button>
-                    <Button type="button" size="sm" onClick={() => router.push('/catalog')}><ShoppingBag /> Mua sắm ngay</Button>
+                    <Button type="button" size="sm" variant="outline" className="motion-press" onClick={async () => { await navigator.clipboard.writeText(coupon.code); setSuccess(`Đã sao chép mã ${coupon.code}.`); }}><Clipboard /> Sao chép mã</Button>
+                    <Button type="button" size="sm" className="motion-press motion-sheen" onClick={() => router.push('/catalog')}><ShoppingBag /> Mua sắm ngay</Button>
                   </div>
                 </article>
               ))}
               {!coupons.length && <Empty text="Hiện chưa có mã ưu đãi khả dụng." href="/catalog" action="Khám phá sản phẩm" />}
             </div>
           </TabsContent>
-          <TabsContent value="warranty" className="mt-5 space-y-3">
+          <TabsContent value="warranty" className="motion-stagger mt-5 space-y-3">
             {claims.length ? (
               claims.map((claim) => (
                 <article
                   key={claim.id}
-                  className="rounded-2xl border bg-card p-5"
+                  data-spotlight
+                  className="motion-lift rounded-2xl border bg-card p-5 transition-shadow hover:shadow-md"
                 >
                   <div className="flex justify-between gap-3">
                     <div>
@@ -612,18 +615,18 @@ export default function AccountPage() {
             )}
           </TabsContent>
           <TabsContent value="support" className="mt-5 grid gap-5 lg:grid-cols-[.8fr_1.2fr]">
-            <form onSubmit={createSupportTicket} className="h-fit rounded-2xl border bg-card p-6 shadow-sm">
+            <form onSubmit={createSupportTicket} data-spotlight className="motion-border-flow h-fit rounded-2xl border bg-card p-6 shadow-sm">
               <h3 className="flex items-center gap-2 font-bold"><LifeBuoy className="size-5 text-primary" /> Gửi yêu cầu mới</h3>
               <p className="mt-1 text-xs text-muted-foreground">Hệ thống tự dùng email và số điện thoại trong hồ sơ.</p>
               <select name="category" className="mt-5 h-10 w-full rounded-lg border bg-white px-3 text-sm"><option value="ORDER">Đơn hàng</option><option value="PAYMENT">Thanh toán</option><option value="WARRANTY">Bảo hành</option><option value="PRODUCT">Sản phẩm</option><option value="OTHER">Khác</option></select>
               <Input required name="subject" className="mt-3" placeholder="Tiêu đề yêu cầu" />
               <Textarea required name="message" rows={5} className="mt-3" placeholder="Mô tả chi tiết để shop hỗ trợ nhanh hơn..." />
-              <Button type="submit" disabled={busy} className="mt-4 w-full">{busy ? <><Loader2 className="animate-spin" /> Đang gửi...</> : 'Tạo phiếu hỗ trợ'}</Button>
+              <Button type="submit" disabled={busy} className="motion-press motion-sheen mt-4 w-full">{busy ? <><Loader2 className="animate-spin" /> Đang gửi...</> : 'Tạo phiếu hỗ trợ'}</Button>
             </form>
-            <section className="space-y-3">
+            <section className="motion-stagger space-y-3">
               <div><h3 className="font-bold">Lịch sử hỗ trợ</h3><p className="mt-1 text-xs text-muted-foreground">Theo dõi phản hồi và kết quả xử lý từ shop.</p></div>
               {tickets.length ? tickets.map((ticket) => (
-                <article key={ticket.id} className="rounded-2xl border bg-card p-5">
+                <article key={ticket.id} data-spotlight className="motion-lift rounded-2xl border bg-card p-5 transition-shadow hover:shadow-md">
                   <div className="flex justify-between gap-3"><div><strong>{ticket.subject}</strong><p className="mt-1 text-xs text-muted-foreground">{ticket.code} • {ticket.category} • {new Date(ticket.createdAt).toLocaleDateString('vi-VN')}</p></div><Badge variant="outline">{ticket.status}</Badge></div>
                   <p className="mt-3 text-sm text-muted-foreground">{ticket.message}</p>
                   {ticket.resolution && <p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700"><strong>Phản hồi:</strong> {ticket.resolution}</p>}
@@ -635,13 +638,13 @@ export default function AccountPage() {
             value="profile"
             className="mt-5 grid gap-5 lg:grid-cols-2"
           >
-            <form onSubmit={updateProfile} className="rounded-2xl border bg-card p-6 shadow-sm">
+            <form onSubmit={updateProfile} data-spotlight className="motion-border-flow rounded-2xl border bg-card p-6 shadow-sm">
               <h3 className="flex items-center gap-2 font-bold"><CircleUserRound className="size-5 text-primary" /> Thông tin cá nhân</h3>
               <label htmlFor="profile-full-name" className="mt-5 block text-xs font-semibold text-muted-foreground">Họ và tên</label><Input id="profile-full-name" required name="fullName" defaultValue={profile.fullName} className="mt-1" />
               <label htmlFor="profile-email" className="mt-4 block text-xs font-semibold text-muted-foreground">Email</label><Input id="profile-email" disabled value={profile.email} className="mt-1" />
               <label htmlFor="profile-phone" className="mt-4 block text-xs font-semibold text-muted-foreground">Số điện thoại</label><Input id="profile-phone" required name="phone" pattern="[0-9]{9,11}" defaultValue={profile.phone} className="mt-1" />
               <label htmlFor="profile-addresses" className="mt-4 flex items-center gap-1 text-xs font-semibold text-muted-foreground"><MapPin className="size-3.5" /> Sổ địa chỉ — mỗi dòng một địa chỉ</label><Textarea id="profile-addresses" name="addresses" rows={5} defaultValue={profile.addresses.join('\n')} className="mt-1" placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành" />
-              <Button type="submit" disabled={busy} className="mt-5"><Save /> Lưu hồ sơ</Button>
+              <Button type="submit" disabled={busy} className="motion-press motion-sheen mt-5"><Save /> Lưu hồ sơ</Button>
             </form>
             <MembershipPanel profile={profile} />
           </TabsContent>
@@ -670,7 +673,7 @@ function OrderCard({
 }) {
   const reviewReady = order.status === 'DELIVERED' || order.status === 'COMPLETED';
   return (
-    <article className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+    <article data-spotlight className="motion-lift overflow-hidden rounded-2xl border bg-card shadow-sm transition-shadow duration-300 hover:shadow-lg">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b bg-muted/30 p-5">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -686,7 +689,7 @@ function OrderCard({
         <div className="text-right">
           <strong className="block text-primary">{money.format(order.total)}</strong>
           {order.status === 'PENDING' ? (
-            <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => onCancel(order)} className="mt-2 border-rose-200 text-rose-700 hover:bg-rose-50">
+            <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => onCancel(order)} className="motion-press mt-2 border-rose-200 text-rose-700 hover:bg-rose-50">
               <XCircle /> Hủy đơn
             </Button>
           ) : (
@@ -699,7 +702,7 @@ function OrderCard({
       <OrderProgress status={order.status} />
       <div className="divide-y">
         {order.items.map((item) => (
-          <div key={`${order.id}-${item.sku}`} className="p-5">
+          <div key={`${order.id}-${item.sku}`} className="p-5 transition-colors hover:bg-blue-50/30">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <strong className="text-sm">{item.productName}</strong>
@@ -726,8 +729,8 @@ function OrderCard({
           {order.customerNote && <p className="mt-1">Ghi chú: {order.customerNote}</p>}
         </div>
         <div className="flex gap-2">
-          <Link href="/support" className="inline-flex h-8 items-center gap-2 rounded-lg border bg-white px-3 text-xs font-medium hover:bg-muted"><LifeBuoy className="size-4" /> Cần hỗ trợ</Link>
-          {['DELIVERED', 'COMPLETED', 'CANCELLED'].includes(order.status) && <Button type="button" size="sm" onClick={() => onReorder(order)}><ShoppingBag /> Mua lại</Button>}
+          <Link href="/support" className="motion-press inline-flex h-8 items-center gap-2 rounded-lg border bg-white px-3 text-xs font-medium hover:bg-muted"><LifeBuoy className="size-4" /> Cần hỗ trợ</Link>
+          {['DELIVERED', 'COMPLETED', 'CANCELLED'].includes(order.status) && <Button type="button" size="sm" className="motion-press motion-sheen" onClick={() => onReorder(order)}><ShoppingBag /> Mua lại</Button>}
         </div>
       </div>
     </article>
@@ -746,7 +749,7 @@ function OrderProgress({ status }: { status: Order['status'] }) {
     <div className="grid grid-cols-4 border-b px-4 py-4 sm:px-8">
       {steps.map((step, index) => {
         const active = step.statuses.includes(status);
-        return <div key={step.label} className="relative text-center"><span className={`relative z-10 mx-auto grid size-7 place-items-center rounded-full border-2 text-[10px] font-bold ${active ? 'border-primary bg-primary text-white' : 'border-slate-200 bg-white text-muted-foreground'}`}>{active ? <CheckCircle2 className="size-3.5" /> : index + 1}</span>{index < steps.length - 1 && <i className={`absolute left-[55%] right-[-45%] top-3.5 h-0.5 ${steps[index + 1].statuses.includes(status) ? 'bg-primary' : 'bg-slate-200'}`} />}<span className={`mt-2 block text-[10px] sm:text-xs ${active ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>{step.label}</span></div>;
+        return <div key={step.label} className="relative text-center"><span className={`relative z-10 mx-auto grid size-7 place-items-center rounded-full border-2 text-[10px] font-bold transition-all duration-500 ${active ? 'scale-105 border-primary bg-primary text-white shadow-[0_0_0_5px_rgba(37,99,235,.1)]' : 'border-slate-200 bg-white text-muted-foreground'}`}>{active ? <CheckCircle2 className="size-3.5" /> : index + 1}</span>{index < steps.length - 1 && <i className={`absolute left-[55%] right-[-45%] top-3.5 h-0.5 origin-left transition-all duration-700 ${steps[index + 1].statuses.includes(status) ? 'scale-x-100 bg-primary' : 'scale-x-100 bg-slate-200'}`} />}<span className={`mt-2 block text-[10px] transition-colors sm:text-xs ${active ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>{step.label}</span></div>;
       })}
     </div>
   );
@@ -799,7 +802,7 @@ function ReviewForm({
 
   if (savedReview)
     return (
-      <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/60 p-4 text-sm">
+      <div data-reveal="scale" className="motion-border-flow mt-4 rounded-xl border border-emerald-100 bg-emerald-50/60 p-4 text-sm">
         <p className="font-semibold text-emerald-800"><CheckCircle2 className="mr-2 inline size-4" />Đánh giá của bạn · {savedReview.rating}/5 sao</p>
         <p className="mt-2 font-medium">{savedReview.title}</p>
         <p className="mt-1 text-muted-foreground">{savedReview.comment}</p>
@@ -815,7 +818,7 @@ function ReviewForm({
     );
 
   return (
-    <form onSubmit={submit} className="mt-4 grid gap-3 rounded-xl border border-blue-100 bg-blue-50/50 p-4 md:grid-cols-[120px_1fr]">
+    <form onSubmit={submit} className="motion-border-flow mt-4 grid gap-3 rounded-xl border border-blue-100 bg-blue-50/50 p-4 md:grid-cols-[120px_1fr]">
       <label htmlFor={`${fieldId}-rating`} className="text-xs font-semibold text-muted-foreground">
         Số sao
         <select id={`${fieldId}-rating`} name="rating" defaultValue="5" className="mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm">
@@ -831,7 +834,7 @@ function ReviewForm({
         <textarea id={`${fieldId}-comment`} required name="comment" rows={3} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" placeholder="Chia sẻ cảm nhận về sản phẩm đã nhận..." />
       </label>
       {message && <p className="text-xs text-rose-700 md:col-span-2">{message}</p>}
-      <Button type="submit" size="sm" disabled={busy || !token} className="md:col-span-2 md:justify-self-end">
+      <Button type="submit" size="sm" disabled={busy || !token} className="motion-press motion-sheen md:col-span-2 md:justify-self-end">
         {busy ? <><Loader2 className="animate-spin" /> Đang gửi...</> : <><Star /> Gửi đánh giá</>}
       </Button>
     </form>
@@ -850,10 +853,10 @@ function MembershipPanel({ profile }: { profile: CustomerProfile }) {
   const currentMinimum = levels[currentIndex].points;
   const progress = next ? Math.min(100, Math.max(0, (profile.loyaltyPoints - currentMinimum) / (next.points - currentMinimum) * 100)) : 100;
   return (
-    <section className="overflow-hidden rounded-2xl bg-[#07132f] p-6 text-white shadow-sm">
+    <section data-spotlight className="motion-lift motion-sheen overflow-hidden rounded-2xl bg-[#07132f] p-6 text-white shadow-sm">
       <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.18em] text-blue-300">PlayStation Membership</p><h3 className="mt-2 text-2xl font-black">Hạng {profile.customerTier}</h3></div><span className="grid size-12 place-items-center rounded-2xl bg-white/10"><Award /></span></div>
       <strong className="mt-8 block text-3xl">{profile.loyaltyPoints.toLocaleString('vi-VN')} điểm</strong>
-      <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-blue-400" style={{ width: `${progress}%` }} /></div>
+      <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-blue-400 transition-[width] duration-700 ease-out" style={{ width: `${progress}%` }} /></div>
       <p className="mt-3 text-xs text-blue-100/70">{next ? `Còn ${Math.max(0, next.points - profile.loyaltyPoints).toLocaleString('vi-VN')} điểm để lên hạng ${next.name}.` : 'Bạn đang ở hạng thành viên cao nhất.'}</p>
       <div className="mt-6 grid grid-cols-2 gap-3 text-xs"><div className="rounded-xl bg-white/5 p-3"><strong className="block text-sm">1 điểm / 10.000đ</strong><span className="text-blue-100/60">Tích điểm từ đơn hoàn tất</span></div><div className="rounded-xl bg-white/5 p-3"><strong className="block text-sm">Ưu đãi riêng</strong><span className="text-blue-100/60">Voucher theo hạng thành viên</span></div></div>
     </section>
@@ -872,7 +875,7 @@ function Metric({
   note: string;
 }) {
   return (
-    <div className="rounded-2xl border bg-card p-5 shadow-sm">
+    <div data-spotlight className="motion-lift motion-sheen rounded-2xl border bg-card p-5 shadow-sm transition-shadow duration-300 hover:shadow-lg">
       <span className="grid size-10 place-items-center rounded-xl bg-blue-50 text-primary">
         <Icon className="size-5" />
       </span>
@@ -892,12 +895,12 @@ function Empty({
   action: string;
 }) {
   return (
-    <div className="rounded-2xl border border-dashed bg-card p-10 text-center">
+    <div data-reveal="scale" className="motion-border-flow rounded-2xl border border-dashed bg-card p-10 text-center">
       <Sparkles className="mx-auto size-7 text-muted-foreground" />
       <p className="mt-3 text-sm text-muted-foreground">{text}</p>
       <Link
         href={href}
-        className="mt-3 inline-block text-sm font-semibold text-primary"
+        className="motion-press mt-3 inline-block rounded-lg px-3 py-2 text-sm font-semibold text-primary hover:bg-blue-50"
       >
         {action}
       </Link>

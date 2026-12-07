@@ -651,8 +651,8 @@ export default function AdminPage() {
 
   if (restoring)
     return (
-      <main className="grid min-h-screen place-items-center bg-[#f4f7fb]">
-        <div className="text-center">
+      <main className="motion-page grid min-h-screen place-items-center bg-[#f4f7fb]">
+        <div aria-live="polite" data-reveal="up" className="motion-border-flow rounded-3xl border bg-white px-10 py-8 text-center shadow-lg">
           <Loader2 className="mx-auto size-8 animate-spin text-primary" />
           <p className="mt-3 text-sm text-muted-foreground">
             Đang xác thực quyền quản trị...
@@ -663,19 +663,19 @@ export default function AdminPage() {
 
   if (!token && !demoMode)
     return (
-      <main className="grid min-h-screen place-items-center bg-[#07132f] px-5 text-white">
-        <div className="max-w-md text-center">
+      <main className="motion-page grid min-h-screen place-items-center bg-[#07132f] px-5 text-white">
+        <div aria-live="polite" data-reveal="up" className="motion-border-flow max-w-md rounded-3xl border border-white/10 bg-white/5 p-8 text-center backdrop-blur-sm">
           <Loader2 className="mx-auto size-9 animate-spin text-blue-400" />
           <h1 className="mt-5 text-2xl font-black">Đang chuyển đến cổng đăng nhập chung</h1>
           <p className="mt-2 text-sm text-blue-100/70">Khách hàng và quản trị viên sử dụng cùng một trang đăng nhập.</p>
-          <Link href="/account" className="mt-5 inline-flex rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold">Đến trang đăng nhập</Link>
+          <Link href="/account" className="motion-press motion-sheen mt-5 inline-flex rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold">Đến trang đăng nhập</Link>
         </div>
       </main>
     );
 
   return (
-    <main className="min-h-screen bg-[#f4f7fb] text-[#12213d] lg:grid lg:grid-cols-[240px_1fr]">
-      <aside className="tech-sidebar hidden min-h-screen flex-col bg-[#07132f] p-5 text-white lg:flex">
+    <main className="motion-page min-h-screen bg-[#f4f7fb] text-[#12213d] lg:grid lg:grid-cols-[240px_1fr]">
+      <aside data-reveal="left" className="tech-sidebar hidden min-h-screen flex-col bg-[#07132f] p-5 text-white lg:flex">
         <Link href="/" className="flex items-center gap-2.5 px-2">
           <span className="grid size-9 place-items-center rounded-xl bg-blue-600">
             <Gamepad2 className="size-5" />
@@ -685,7 +685,7 @@ export default function AdminPage() {
         <p className="mt-8 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-blue-300/60">
           Quản lý hệ thống
         </p>
-        <nav className="mt-3 space-y-1">
+        <nav aria-label="Điều hướng quản trị" className="motion-stagger mt-3 space-y-1">
           <NavButton
             active={page === 'dashboard'}
             onClick={() => setPage('dashboard')}
@@ -765,7 +765,7 @@ export default function AdminPage() {
             Chăm sóc khách hàng
           </NavButton>
         </nav>
-        <div className="mt-auto rounded-2xl border border-white/10 bg-white/5 p-4">
+        <div className="motion-lift mt-auto rounded-2xl border border-white/10 bg-white/5 p-4">
           <p className="text-sm font-semibold">{adminName}</p>
           <p className="mt-1 text-xs text-blue-200/60">Administrator</p>
           <button
@@ -775,7 +775,7 @@ export default function AdminPage() {
               setDemoMode(false);
               window.location.assign('/account');
             }}
-            className="mt-4 flex items-center gap-2 text-xs text-blue-100/70 hover:text-white"
+            className="motion-press mt-4 flex items-center gap-2 text-xs text-blue-100/70 transition-colors hover:text-white"
           >
             <LogOut className="size-3.5" /> Đăng xuất
           </button>
@@ -783,7 +783,7 @@ export default function AdminPage() {
       </aside>
 
       <div className="min-w-0">
-        <header className="tech-header border-b bg-white">
+        <header data-reveal="down" className="tech-header border-b bg-white">
           <div className="flex h-18 items-center justify-between px-5 sm:px-8">
             <div>
               <p className="text-xs text-muted-foreground">
@@ -795,7 +795,7 @@ export default function AdminPage() {
               {demoMode && <Badge variant="outline">Dữ liệu xem trước</Badge>}
               <Link
                 href="/"
-                className="inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm"
+                className="motion-lift motion-press inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm transition-colors hover:border-blue-200 hover:bg-blue-50"
               >
                 <ArrowLeft className="size-4" /> Cửa hàng
               </Link>
@@ -813,7 +813,7 @@ export default function AdminPage() {
               </Button>
             </div>
           </div>
-          <div className="flex gap-2 overflow-x-auto px-5 pb-3 lg:hidden">
+          <div aria-label="Điều hướng quản trị trên thiết bị di động" className="motion-stagger flex gap-2 overflow-x-auto px-5 pb-3 lg:hidden">
             {(
               [
                 ['dashboard', 'Tổng quan'],
@@ -832,6 +832,8 @@ export default function AdminPage() {
               <Button
                 key={value}
                 variant={page === value ? 'default' : 'outline'}
+                data-active={page === value}
+                className="motion-press shrink-0 transition-all duration-300 data-[active=true]:shadow-md"
                 onClick={() => setPage(value)}
               >
                 {label}
@@ -843,12 +845,13 @@ export default function AdminPage() {
           {error && (
             <p
               role="alert"
-              className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700"
+              data-reveal="down"
+              className="motion-border-flow mb-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700"
             >
               {error}
             </p>
           )}
-          <div key={page} className="admin-panel-enter">
+          <div key={page} data-reveal="up" className="admin-panel-enter motion-stagger">
           {page === 'dashboard' && (
             <DashboardPanel
               dashboard={dashboard}
@@ -923,9 +926,11 @@ function NavButton({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
       data-active={active}
-      className={`tech-admin-nav flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${active ? 'bg-blue-600 font-semibold text-white shadow-[0_10px_30px_rgba(37,99,235,.22)]' : 'text-blue-100/65 hover:bg-white/5 hover:text-white'}`}
+      aria-current={active ? 'page' : undefined}
+      className={`tech-admin-nav motion-press flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-all duration-300 ${active ? 'translate-x-1 bg-blue-600 font-semibold text-white shadow-[0_10px_30px_rgba(37,99,235,.22)]' : 'text-blue-100/65 hover:translate-x-1 hover:bg-white/5 hover:text-white'}`}
     >
       <Icon className="size-4" />
       {children}
@@ -968,10 +973,11 @@ function DashboardPanel({
             Bảng điều khiển
           </h2>
         </div>
-        <div className="flex rounded-xl border bg-white p-1 shadow-sm">
+        <div className="motion-lift flex rounded-xl border bg-white p-1 shadow-sm">
           {([1, 7, 30, 60] as const).map((value) => (
             <button key={value} type="button" onClick={() => onDaysChange(value)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${days === value ? 'bg-primary text-white' : 'text-muted-foreground hover:bg-muted'}`}>
+              aria-pressed={days === value}
+              className={`motion-press rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-300 ${days === value ? 'bg-primary text-white shadow-sm' : 'text-muted-foreground hover:bg-muted'}`}>
               {value === 1 ? 'Hôm nay' : `${value} ngày`}
             </button>
           ))}
@@ -1017,7 +1023,7 @@ function DashboardPanel({
         />
       </div>
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.35fr_.65fr]">
-        <section className="rounded-3xl border bg-white p-6 shadow-sm">
+        <section data-spotlight className="motion-lift rounded-3xl border bg-white p-6 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="font-bold">Doanh số theo thời gian</h3>
@@ -1044,7 +1050,7 @@ function DashboardPanel({
             </LineChart>
           </ChartContainer>
         </section>
-        <section className="rounded-3xl border bg-white p-6 shadow-sm">
+        <section data-spotlight className="motion-lift rounded-3xl border bg-white p-6 shadow-sm">
           <h3 className="font-bold">Cơ cấu doanh số</h3>
           <p className="mt-1 text-xs text-muted-foreground">
             Theo danh mục sản phẩm
@@ -1055,7 +1061,7 @@ function DashboardPanel({
             </ChartContainer>
             <div className="space-y-2">
               {analytics.categories.slice(0, 5).map((item, index) => (
-                <div key={item.category} className="flex items-center justify-between text-xs">
+                <div key={item.category} className="motion-lift flex items-center justify-between rounded-lg px-2 py-1 text-xs transition-colors hover:bg-blue-50/60">
                   <span className="flex items-center gap-2"><i className="size-2.5 rounded-full" style={{ backgroundColor: pieColors[index % pieColors.length] }} />{item.category}</span>
                   <strong>{item.units} SP</strong>
                 </div>
@@ -1065,12 +1071,12 @@ function DashboardPanel({
         </section>
       </div>
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
-        <section className="rounded-3xl border bg-white p-6 shadow-sm">
+        <section data-spotlight className="motion-lift rounded-3xl border bg-white p-6 shadow-sm">
           <h3 className="font-bold">SKU bán chạy nhất</h3>
           <p className="mt-1 text-xs text-muted-foreground">Xếp theo số lượng sản phẩm đã giao</p>
           <div className="mt-4 space-y-3">
             {analytics.topSkus.length ? analytics.topSkus.slice(0, 6).map((item, index) => (
-              <div key={item.sku} className="grid grid-cols-[32px_1fr_auto] items-center gap-3 rounded-xl border p-3">
+              <div key={item.sku} className="motion-lift grid grid-cols-[32px_1fr_auto] items-center gap-3 rounded-xl border p-3 transition-colors hover:border-blue-200 hover:bg-blue-50/40">
                 <span className="grid size-8 place-items-center rounded-lg bg-blue-50 text-xs font-black text-primary">#{index + 1}</span>
                 <div><strong className="block text-sm">{item.productName}</strong><span className="text-xs text-muted-foreground">{item.sku}</span></div>
                 <div className="text-right"><strong className="block text-sm">{item.units} SP</strong><span className="text-xs text-primary">{money.format(item.revenue)}</span></div>
@@ -1078,7 +1084,7 @@ function DashboardPanel({
             )) : <p className="rounded-xl bg-muted p-5 text-center text-sm text-muted-foreground">Chưa có SKU phát sinh doanh số.</p>}
           </div>
         </section>
-        <section className="rounded-3xl border bg-white p-6 shadow-sm">
+        <section data-spotlight className="motion-lift rounded-3xl border bg-white p-6 shadow-sm">
           <h3 className="font-bold">Vận hành cần chú ý</h3>
           <p className="mt-1 text-xs text-muted-foreground">Đơn mới và cảnh báo tồn kho</p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -1086,7 +1092,7 @@ function DashboardPanel({
             <div className="rounded-2xl bg-rose-50 p-4"><span className="text-xs text-rose-700">SKU sắp hết</span><strong className="mt-2 block text-3xl">{inventory.filter((item) => item.lowStock).length}</strong></div>
           </div>
           <h4 className="mt-5 text-sm font-semibold">Đơn mới nhất</h4>
-          <div className="mt-2 space-y-2">{orders.slice(0, 4).map((order) => <div key={order.id} className="flex items-center justify-between rounded-xl border p-3 text-xs"><span><strong>{order.code}</strong><span className="ml-2 text-muted-foreground">{order.items.reduce((sum, item) => sum + item.quantity, 0)} SP</span></span><StatusBadge status={order.status} /></div>)}</div>
+          <div className="motion-stagger mt-2 space-y-2">{orders.slice(0, 4).map((order) => <div key={order.id} className="motion-lift flex items-center justify-between rounded-xl border p-3 text-xs transition-colors hover:border-blue-200 hover:bg-blue-50/40"><span><strong>{order.code}</strong><span className="ml-2 text-muted-foreground">{order.items.reduce((sum, item) => sum + item.quantity, 0)} SP</span></span><StatusBadge status={order.status} /></div>)}</div>
         </section>
       </div>
     </>
@@ -1107,7 +1113,7 @@ function Metric({
   danger?: boolean;
 }) {
   return (
-    <div className="rounded-3xl border bg-white p-5 shadow-sm">
+    <div data-spotlight className="motion-lift motion-sheen rounded-3xl border bg-white p-5 shadow-sm transition-shadow duration-300 hover:shadow-lg">
       <div
         className={`grid size-10 place-items-center rounded-xl ${danger ? 'bg-amber-100 text-amber-700' : 'bg-blue-50 text-primary'}`}
       >
@@ -1160,19 +1166,19 @@ function OrdersPanel({
     return [];
   };
   return (
-    <section>
+    <section data-reveal="up">
       <p className="text-sm text-muted-foreground">Tiếp nhận, xem chi tiết và điều phối đơn hàng</p>
       <h2 className="mt-1 text-3xl font-black tracking-tight">Quản lý đơn hàng</h2>
-      <div className="mt-6 grid gap-3 rounded-2xl border bg-white p-4 shadow-sm md:grid-cols-[1fr_230px]">
+      <div className="motion-border-flow mt-6 grid gap-3 rounded-2xl border bg-white p-4 shadow-sm md:grid-cols-[1fr_230px]">
         <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm mã đơn, khách hàng, SKU hoặc sản phẩm..." />
         <select value={status} onChange={(event) => setStatus(event.target.value as 'ALL' | OrderStatus)} className="h-10 rounded-lg border bg-white px-3 text-sm">
           <option value="ALL">Tất cả trạng thái ({orders.length})</option>
           {Object.entries(statusLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </div>
-      <div className="mt-5 space-y-4">
+      <div className="motion-stagger mt-5 space-y-4">
         {filtered.map((order) => (
-          <article key={order.id} className="overflow-hidden rounded-3xl border bg-white shadow-sm">
+          <article key={order.id} data-spotlight className="motion-lift overflow-hidden rounded-3xl border bg-white shadow-sm transition-shadow duration-300 hover:shadow-lg">
             <div className="flex flex-wrap items-start justify-between gap-4 border-b bg-muted/25 p-5">
               <div><div className="flex flex-wrap items-center gap-2"><strong>{order.code}</strong><StatusBadge status={order.status} /></div><p className="mt-1 text-xs text-muted-foreground">{new Date(order.createdAt).toLocaleString('vi-VN')} • {order.paymentMethod === 'COD' ? 'Thanh toán khi nhận hàng' : 'Chuyển khoản'}</p></div>
               <div className="text-right"><strong className="text-lg text-primary">{money.format(order.total)}</strong><p className="mt-1 text-xs text-muted-foreground">{order.items.reduce((sum, item) => sum + item.quantity, 0)} sản phẩm</p></div>
@@ -1224,14 +1230,14 @@ function InventoryPanel({
   onAddStock: (item: InventoryItem) => void;
 }) {
   return (
-    <section>
+    <section data-reveal="up">
       <p className="text-sm text-muted-foreground">
         Theo dõi số lượng thực tế, đang giữ và có thể bán
       </p>
       <h2 className="mt-1 text-3xl font-black tracking-tight">
         Quản lý tồn kho
       </h2>
-      <div className="mt-7 rounded-3xl border bg-white p-6 shadow-sm">
+      <div data-spotlight className="motion-lift mt-7 rounded-3xl border bg-white p-6 shadow-sm">
         <Table>
           <TableHeader>
             <TableRow>
@@ -1246,7 +1252,7 @@ function InventoryPanel({
           </TableHeader>
           <TableBody>
             {inventory.map((item) => (
-              <TableRow key={item.id}>
+              <TableRow key={item.id} className="transition-all duration-300 hover:bg-blue-50/60">
                 <TableCell>
                   <span className="block font-semibold">{item.sku}</span>
                   <small className="text-muted-foreground">
@@ -1357,7 +1363,7 @@ function ProductsPanel({
     };
   };
   return (
-    <section>
+    <section data-reveal="up">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm text-muted-foreground">Theo dõi hiệu suất, tồn kho và nội dung hiển thị tại cửa hàng</p>
@@ -1365,19 +1371,19 @@ function ProductsPanel({
             Quản lý sản phẩm
           </h2>
         </div>
-        <Button onClick={() => { setEditing(null); setShowForm(true); }}>
+        <Button className="motion-press motion-sheen" onClick={() => { setEditing(null); setShowForm(true); }}>
           <PackagePlus /> Thêm sản phẩm
         </Button>
       </div>
       {showForm && (
         <ProductEditor key={editing?.id ?? 'new-product'} token={token} product={editing} onCancel={() => { setShowForm(false); setEditing(null); }} onSave={onSave} />
       )}
-      <div className="mt-6 grid gap-3 rounded-2xl border bg-white p-4 shadow-sm md:grid-cols-[1fr_220px_180px]">
+      <div className="motion-border-flow mt-6 grid gap-3 rounded-2xl border bg-white p-4 shadow-sm md:grid-cols-[1fr_220px_180px]">
         <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm tên sản phẩm hoặc SKU..." />
         <select value={category} onChange={(event) => setCategory(event.target.value)} className="h-10 rounded-lg border bg-white px-3 text-sm"><option value="ALL">Tất cả danh mục</option>{categories.map((item) => <option key={item}>{item}</option>)}</select>
         <select value={status} onChange={(event) => setStatus(event.target.value)} className="h-10 rounded-lg border bg-white px-3 text-sm"><option value="ALL">Mọi trạng thái</option><option value="ACTIVE">Đang bán</option><option value="INACTIVE">Đã vô hiệu</option></select>
       </div>
-      <div className="mt-5 overflow-x-auto rounded-3xl border bg-white shadow-sm">
+      <div data-spotlight className="mt-5 overflow-x-auto rounded-3xl border bg-white shadow-sm">
         <table className="w-full min-w-[1040px] text-left text-sm">
           <thead className="border-b bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-4">Sản phẩm</th><th className="px-4 py-4">Hiệu suất</th><th className="px-4 py-4">Trạng thái</th><th className="px-4 py-4">Hàng có sẵn</th><th className="px-4 py-4">Giá bán lẻ</th><th className="px-5 py-4 text-right">Hành động</th></tr></thead>
           <tbody className="divide-y">
@@ -1388,13 +1394,13 @@ function ProductsPanel({
               const price = Math.min(...product.variants.map((variant) => variant.price));
               const gallery = commerce.imageUrls?.length ? commerce.imageUrls : [product.imageUrl];
               const image = gallery[commerce.mainImageIndex ?? 0] ?? product.imageUrl;
-              return <tr key={product.id} className="align-top transition hover:bg-blue-50/30">
+              return <tr key={product.id} className="align-top transition-all duration-300 hover:bg-blue-50/50 hover:shadow-[inset_3px_0_0_#2563eb]">
                 <td aria-label={`Thông tin ${product.name}`} className="px-5 py-4"><div className="flex min-w-[330px] gap-3"><div className="relative size-16 shrink-0 overflow-hidden rounded-xl border bg-slate-50"><Image src={image} alt={product.name} fill unoptimized className="object-contain p-1.5" /></div><div><p className="line-clamp-2 font-bold text-slate-900">{product.name}</p><p className="mt-1 font-mono text-[10px] text-slate-500">ID: {product.id}</p><p className="mt-0.5 text-[11px] text-primary">{product.variants.map((variant) => variant.sku).join(' • ')}</p></div></div></td>
                 <td className="px-4 py-4"><strong>{soldUnits(product)} món bán ra</strong><p className="mt-1 text-xs text-slate-500">{product.reviewCount || 0} đánh giá</p>{product.featured && <span className="mt-2 inline-flex text-[11px] font-semibold text-primary">Đang quảng bá</span>}</td>
                 <td className="px-4 py-4"><Badge className={active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}>{active ? '● Đang bán' : '○ Vô hiệu'}</Badge><p className="mt-2 text-xs text-slate-500">{product.category}</p></td>
                 <td className="px-4 py-4"><strong className={available < 10 ? 'text-amber-600' : 'text-slate-900'}>{available.toLocaleString('vi-VN')}</strong><p className="mt-1 text-xs text-slate-500">{product.variants.length} biến thể</p></td>
                 <td className="px-4 py-4"><strong>{Number.isFinite(price) ? money.format(price) : '—'}</strong>{product.variants[0]?.compareAtPrice && <p className="mt-1 text-xs text-slate-400 line-through">{money.format(product.variants[0].compareAtPrice)}</p>}</td>
-                <td className="relative px-5 py-4 text-right"><div className="inline-flex items-center gap-1"><Button type="button" size="sm" variant="outline" onClick={() => { setEditing(product); setShowForm(true); setOpenMenu(''); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><Pencil /> Sửa</Button><Button type="button" size="icon-sm" variant="outline" aria-label={`Mở hành động ${product.name}`} onClick={() => setOpenMenu((current) => current === product.id ? '' : product.id)}><MoreHorizontal /></Button></div>{openMenu === product.id && <div className="absolute right-5 top-14 z-30 w-52 overflow-hidden rounded-xl border bg-white p-1 text-left shadow-xl"><button type="button" onClick={() => { void onSave(product.id, productPayload(product, { featured: true })); setOpenMenu(''); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium hover:bg-blue-50"><Megaphone className="size-4 text-primary" /> Tạo quảng cáo</button><button type="button" onClick={() => { const value = Number(window.prompt('Nhập phần trăm giảm giá (1-90)', '10')); if (value >= 1 && value <= 90) void onSave(product.id, productPayload(product, { discountPercent: value })); setOpenMenu(''); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium hover:bg-blue-50"><Percent className="size-4 text-primary" /> Đặt giảm giá</button><button type="button" onClick={() => { onToggleActive(product, !active); setOpenMenu(''); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium hover:bg-slate-50"><CircleOff className="size-4" /> {active ? 'Vô hiệu hóa' : 'Kích hoạt lại'}</button><button type="button" onClick={() => { onArchive(product); setOpenMenu(''); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50"><Trash2 className="size-4" /> Xóa sản phẩm</button></div>}</td>
+                <td className="relative px-5 py-4 text-right"><div className="inline-flex items-center gap-1"><Button type="button" size="sm" variant="outline" className="motion-press" onClick={() => { setEditing(product); setShowForm(true); setOpenMenu(''); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><Pencil /> Sửa</Button><Button type="button" size="icon-sm" variant="outline" className="motion-press" aria-label={`Mở hành động ${product.name}`} aria-expanded={openMenu === product.id} onClick={() => setOpenMenu((current) => current === product.id ? '' : product.id)}><MoreHorizontal /></Button></div>{openMenu === product.id && <div data-reveal="down" className="motion-border-flow absolute right-5 top-14 z-30 w-52 overflow-hidden rounded-xl border bg-white p-1 text-left shadow-xl"><button type="button" onClick={() => { void onSave(product.id, productPayload(product, { featured: true })); setOpenMenu(''); }} className="motion-press flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors hover:bg-blue-50"><Megaphone className="size-4 text-primary" /> Tạo quảng cáo</button><button type="button" onClick={() => { const value = Number(window.prompt('Nhập phần trăm giảm giá (1-90)', '10')); if (value >= 1 && value <= 90) void onSave(product.id, productPayload(product, { discountPercent: value })); setOpenMenu(''); }} className="motion-press flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors hover:bg-blue-50"><Percent className="size-4 text-primary" /> Đặt giảm giá</button><button type="button" onClick={() => { onToggleActive(product, !active); setOpenMenu(''); }} className="motion-press flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors hover:bg-slate-50"><CircleOff className="size-4" /> {active ? 'Vô hiệu hóa' : 'Kích hoạt lại'}</button><button type="button" onClick={() => { onArchive(product); setOpenMenu(''); }} className="motion-press flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50"><Trash2 className="size-4" /> Xóa sản phẩm</button></div>}</td>
               </tr>;
             })}
           </tbody>
@@ -1503,9 +1509,9 @@ function ProductEditor({ token, product, onSave, onCancel }: { token: string; pr
     if (ok) onCancel();
   };
   return (
-    <form onSubmit={submit} className="mt-6 rounded-3xl border bg-white p-6 shadow-sm">
+    <form onSubmit={submit} data-reveal="down" className="motion-border-flow mt-6 rounded-3xl border bg-white p-6 shadow-sm">
       <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[.18em] text-primary">Product workspace</p><h3 className="mt-1 text-xl font-black">{product ? 'Chỉnh sửa sản phẩm' : 'Thêm sản phẩm mới'}</h3><p className="mt-1 text-xs text-muted-foreground">Nội dung chi tiết sẽ hiển thị trực tiếp cho khách hàng.</p></div><Button type="button" variant="outline" size="sm" onClick={onCancel}>Đóng</Button></div>
-      <section className="mt-6 rounded-2xl border bg-slate-50/60 p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h4 className="font-bold">Hình ảnh sản phẩm</h4><p className="mt-1 text-xs text-slate-500">Tối đa 9 ảnh. Kéo ảnh vào ô đầu tiên hoặc nhấn “Đặt làm ảnh chính”.</p></div><label htmlFor="product-image-files" className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border bg-white px-3 text-xs font-semibold text-primary shadow-sm hover:bg-blue-50"><ImagePlus className="size-4" /> {uploading ? 'Đang tải...' : 'Tải ảnh từ máy'}<input id="product-image-files" type="file" accept="image/*" multiple className="sr-only" disabled={uploading || images.length >= 9} onChange={uploadFiles} /></label></div><div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-5 lg:grid-cols-9">{Array.from({ length: 9 }, (_, index) => { const src = images[index]; return src ? <div key={`${src}-${index}`} draggable onDragStart={() => setDragging(index)} onDragEnd={() => setDragging(null)} onDragOver={(event: DragEvent<HTMLDivElement>) => event.preventDefault()} onDrop={(event: DragEvent<HTMLDivElement>) => { event.preventDefault(); if (dragging !== null) moveImage(dragging, index); setDragging(null); }} className={`group relative aspect-square cursor-grab overflow-hidden rounded-xl border-2 bg-white ${index === 0 ? 'border-primary ring-2 ring-blue-100' : 'border-transparent shadow-sm'}`}><Image src={src} alt={`Ảnh sản phẩm ${index + 1}`} fill unoptimized className="object-contain p-1.5" /><div className="absolute inset-x-1 bottom-1 flex justify-center gap-1 opacity-0 transition group-hover:opacity-100"><button type="button" onClick={() => moveImage(index, 0)} className="rounded bg-blue-600 px-1.5 py-1 text-[9px] font-bold text-white">{index === 0 ? 'Ảnh chính' : 'Đặt chính'}</button><button type="button" onClick={() => setImages((current) => current.filter((_, itemIndex) => itemIndex !== index))} className="rounded bg-rose-600 px-1.5 py-1 text-[9px] font-bold text-white">Xóa</button></div>{index === 0 && <span className="absolute left-1 top-1 rounded bg-primary px-1.5 py-0.5 text-[9px] font-bold text-white">MAIN</span>}</div> : <label key={index} htmlFor="product-image-files" className="grid aspect-square cursor-pointer place-items-center rounded-xl border border-dashed bg-white text-slate-300 hover:border-primary hover:text-primary"><ImagePlus className="size-5" /></label>; })}</div><div className="mt-4 flex gap-2"><Input value={imageUrl} onChange={(event) => setImageUrl(event.target.value)} placeholder="Hoặc dán URL/đường dẫn ảnh..." disabled={images.length >= 9} /><Button type="button" variant="outline" onClick={addUrl} disabled={!imageUrl.trim() || images.length >= 9}>Thêm ảnh</Button></div>{galleryError && <p className="mt-2 text-xs font-medium text-rose-600">{galleryError}</p>}</section>
+      <section data-spotlight className="motion-lift mt-6 rounded-2xl border bg-slate-50/60 p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h4 className="font-bold">Hình ảnh sản phẩm</h4><p className="mt-1 text-xs text-slate-500">Tối đa 9 ảnh. Kéo ảnh vào ô đầu tiên hoặc nhấn “Đặt làm ảnh chính”.</p></div><label htmlFor="product-image-files" className="motion-press inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border bg-white px-3 text-xs font-semibold text-primary shadow-sm transition-colors hover:bg-blue-50"><ImagePlus className="size-4" /> {uploading ? 'Đang tải...' : 'Tải ảnh từ máy'}<input id="product-image-files" type="file" accept="image/*" multiple className="sr-only" disabled={uploading || images.length >= 9} onChange={uploadFiles} /></label></div><div className="motion-stagger mt-4 grid grid-cols-3 gap-3 sm:grid-cols-5 lg:grid-cols-9">{Array.from({ length: 9 }, (_, index) => { const src = images[index]; return src ? <div key={`${src}-${index}`} draggable onDragStart={() => setDragging(index)} onDragEnd={() => setDragging(null)} onDragOver={(event: DragEvent<HTMLDivElement>) => event.preventDefault()} onDrop={(event: DragEvent<HTMLDivElement>) => { event.preventDefault(); if (dragging !== null) moveImage(dragging, index); setDragging(null); }} className={`motion-lift group relative aspect-square cursor-grab overflow-hidden rounded-xl border-2 bg-white transition-shadow ${index === 0 ? 'border-primary ring-2 ring-blue-100' : 'border-transparent shadow-sm'}`}><Image src={src} alt={`Ảnh sản phẩm ${index + 1}`} fill unoptimized className="object-contain p-1.5 transition-transform duration-300 group-hover:scale-105" /><div className="absolute inset-x-1 bottom-1 flex justify-center gap-1 opacity-0 transition group-hover:opacity-100"><button type="button" onClick={() => moveImage(index, 0)} className="motion-press rounded bg-blue-600 px-1.5 py-1 text-[9px] font-bold text-white">{index === 0 ? 'Ảnh chính' : 'Đặt chính'}</button><button type="button" onClick={() => setImages((current) => current.filter((_, itemIndex) => itemIndex !== index))} className="motion-press rounded bg-rose-600 px-1.5 py-1 text-[9px] font-bold text-white">Xóa</button></div>{index === 0 && <span className="absolute left-1 top-1 rounded bg-primary px-1.5 py-0.5 text-[9px] font-bold text-white">MAIN</span>}</div> : <label key={index} htmlFor="product-image-files" className="motion-lift grid aspect-square cursor-pointer place-items-center rounded-xl border border-dashed bg-white text-slate-300 transition-colors hover:border-primary hover:text-primary"><ImagePlus className="size-5" /></label>; })}</div><div className="mt-4 flex gap-2"><Input value={imageUrl} onChange={(event) => setImageUrl(event.target.value)} placeholder="Hoặc dán URL/đường dẫn ảnh..." disabled={images.length >= 9} /><Button type="button" variant="outline" className="motion-press" onClick={addUrl} disabled={!imageUrl.trim() || images.length >= 9}>Thêm ảnh</Button></div>{galleryError && <p role="alert" className="motion-border-flow mt-2 rounded-lg bg-rose-50 p-2 text-xs font-medium text-rose-600">{galleryError}</p>}</section>
       <section className="mt-5">
         <h4 className="font-bold">Thông tin cơ bản</h4>
         <div className="mt-3 grid gap-4 md:grid-cols-2">
