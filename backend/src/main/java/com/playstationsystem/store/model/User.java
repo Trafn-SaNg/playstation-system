@@ -26,6 +26,7 @@ public class User {
     private String phone;
     @Builder.Default private List<String> addresses = new ArrayList<>();
     private int loyaltyPoints;
+    private int lifetimePoints;
     private CustomerTier customerTier;
     @Builder.Default private Set<String> roles = new HashSet<>();
     private boolean active;

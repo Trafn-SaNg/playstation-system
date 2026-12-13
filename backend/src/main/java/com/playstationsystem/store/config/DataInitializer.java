@@ -191,7 +191,7 @@ public class DataInitializer implements CommandLineRunner {
         if (users.findByEmailIgnoreCase("customer@playstationsystem.vn").isEmpty()) {
             users.save(User.builder().email("customer@playstationsystem.vn").password(passwordEncoder.encode("Customer@123"))
                     .fullName("Nguyễn Minh Anh").phone("0901234567").addresses(List.of("Quận 3, TP. Hồ Chí Minh"))
-                    .loyaltyPoints(2450).customerTier(User.CustomerTier.GOLD).roles(Set.of("CUSTOMER"))
+                    .loyaltyPoints(2450).lifetimePoints(2450).customerTier(User.CustomerTier.GOLD).roles(Set.of("CUSTOMER"))
                     .active(true).createdAt(Instant.now().minusSeconds(86400L * 120)).build());
         }
     }

@@ -43,11 +43,7 @@ public class SerialService {
     }
 
     public synchronized List<String> assign(String sku, int quantity, String orderCode) {
-        List<SerialNumber> available = serials.findBySkuAndStatusOrderByCreatedAtAsc(
-                sku, SerialNumber.SerialStatus.AVAILABLE);
-        if (available.size() < quantity) {
-            throw new BusinessException(HttpStatus.CONFLICT, "Không đủ serial sẵn sàng cho SKU " + sku);
-        }
+        List<SerialNumber> available = availableForAssignment(sku, quantity);
         Instant now = Instant.now();
         List<SerialNumber> selected = available.stream().limit(quantity).peek(serial -> {
             serial.setStatus(SerialNumber.SerialStatus.SOLD);
@@ -57,5 +53,21 @@ public class SerialService {
         }).toList();
         serials.saveAll(selected);
         return selected.stream().map(SerialNumber::getSerialNumber).toList();
+    }
+
+    public synchronized void ensureAvailable(String sku, int quantity) {
+        availableForAssignment(sku, quantity);
+    }
+
+    private List<SerialNumber> availableForAssignment(String sku, int quantity) {
+        if (quantity < 1) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Số lượng serial phải lớn hơn 0");
+        }
+        List<SerialNumber> available = serials.findBySkuAndStatusOrderByCreatedAtAsc(
+                sku, SerialNumber.SerialStatus.AVAILABLE);
+        if (available.size() < quantity) {
+            throw new BusinessException(HttpStatus.CONFLICT, "Không đủ serial sẵn sàng cho SKU " + sku);
+        }
+        return available;
     }
 }

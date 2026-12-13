@@ -1,4 +1,4 @@
-import type { AdminAnalytics, AdminReview, AffiliateProgram, AffiliateQuote, ChatConversation, Coupon, CouponQuote, CustomerProfile, Dashboard, InventoryItem, MarketingCampaign, Order, OrderStatus, Product, PurchaseOrder, Review, SerialNumber, Supplier, SupportTicket, WarrantyClaim } from './types';
+import type { AdminAnalytics, AdminReview, AffiliateProgram, AffiliateQuote, ChatConversation, Coupon, CouponQuote, CustomerProfile, Dashboard, InventoryItem, InventoryMovement, LoyaltySummary, MarketingCampaign, Order, OrderStatus, Product, PurchaseOrder, Review, SerialNumber, Supplier, SupportTicket, WarrantyClaim } from './types';
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080/api';
 
@@ -50,6 +50,7 @@ export const api = {
   login: (email: string, password: string) => request<{ accessToken: string; fullName: string; roles: string[] }>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
   register: (payload: { fullName: string; email: string; password: string; phone: string }) => request<{ accessToken: string; fullName: string; roles: string[] }>('/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
   customerProfile: (token: string) => request<CustomerProfile>('/customer/profile', { headers: { Authorization: `Bearer ${token}` } }),
+  customerLoyalty: (token: string) => request<LoyaltySummary>('/customer/loyalty', { headers: { Authorization: `Bearer ${token}` } }),
   updateCustomerProfile: (token: string, payload: unknown) => request<CustomerProfile>('/customer/profile', { method: 'PATCH', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
   customerOrders: (token: string) => request<Order[]>('/customer/orders', { headers: { Authorization: `Bearer ${token}` } }),
   customerReviews: (token: string) => request<AdminReview[]>('/customer/reviews', { headers: { Authorization: `Bearer ${token}` } }),
@@ -68,6 +69,12 @@ export const api = {
   dashboard: (token: string) => request<Dashboard>('/admin/dashboard', { headers: { Authorization: `Bearer ${token}` } }),
   analytics: (token: string, days: 1 | 7 | 30 | 60) => request<AdminAnalytics>(`/admin/analytics?days=${days}`, { headers: { Authorization: `Bearer ${token}` } }),
   inventory: (token: string) => request<InventoryItem[]>('/admin/inventory', { headers: { Authorization: `Bearer ${token}` } }),
+  inventoryMovements: (token: string, sku = '', warehouseCode = '', limit = 50) => {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (sku) params.set('sku', sku);
+    if (warehouseCode) params.set('warehouseCode', warehouseCode);
+    return request<InventoryMovement[]>(`/admin/inventory/movements?${params}`, { headers: { Authorization: `Bearer ${token}` } });
+  },
   orders: (token: string) => request<Order[]>('/admin/orders', { headers: { Authorization: `Bearer ${token}` } }),
   adminReviews: (token: string) => request<AdminReview[]>('/admin/reviews', { headers: { Authorization: `Bearer ${token}` } }),
   replyReview: (token: string, id: string, reply: string) => request<AdminReview>(`/admin/reviews/${id}/reply`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ reply }) }),

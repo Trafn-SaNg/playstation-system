@@ -28,6 +28,7 @@ import {
   Percent,
   PackageCheck,
   PackagePlus,
+  Search,
   ShieldCheck,
   ShoppingCart,
   Star,
@@ -61,6 +62,7 @@ import type {
   CustomerProfile,
   Dashboard,
   InventoryItem,
+  InventoryMovement,
   Order,
   OrderStatus,
   Product,
@@ -197,6 +199,7 @@ export default function AdminPage() {
   const [page, setPage] = useState<Page>('dashboard');
   const [dashboard, setDashboard] = useState<Dashboard>(demoDashboard);
   const [inventory, setInventory] = useState<InventoryItem[]>(demoInventory);
+  const [inventoryMovements, setInventoryMovements] = useState<InventoryMovement[]>([]);
   const [orders, setOrders] = useState<Order[]>(demoOrders);
   const [products, setProducts] = useState<Product[]>(demoProducts);
   const [serials, setSerials] = useState<SerialNumber[]>(demoSerials);
@@ -232,10 +235,11 @@ export default function AdminPage() {
       api.adminReviews(accessToken),
       api.adminChats(accessToken),
       api.analytics(accessToken, 30),
+      api.inventoryMovements(accessToken),
     ]);
     const [inventoryResult, orderResult, productResult, serialResult, supplierResult,
       purchaseResult, customerResult, claimResult, ticketResult, reviewResult,
-      chatResult, analyticsResult] = results;
+      chatResult, analyticsResult, movementResult] = results;
     if (inventoryResult.status === 'fulfilled') setInventory(inventoryResult.value);
     if (orderResult.status === 'fulfilled') setOrders(orderResult.value);
     if (productResult.status === 'fulfilled') setProducts(productResult.value);
@@ -248,6 +252,7 @@ export default function AdminPage() {
     if (reviewResult.status === 'fulfilled') setReviews(reviewResult.value);
     if (chatResult.status === 'fulfilled') setChats(chatResult.value);
     if (analyticsResult.status === 'fulfilled') setAnalytics(analyticsResult.value);
+    if (movementResult.status === 'fulfilled') setInventoryMovements(movementResult.value);
     const failed = results.filter((result) => result.status === 'rejected').length;
     if (failed > 0) setError(`${failed} nhóm dữ liệu tạm thời chưa tải được. Bạn có thể thử lại sau.`);
   };
@@ -362,34 +367,47 @@ export default function AdminPage() {
     }
   };
 
-  const addStock = async (item: InventoryItem) => {
+  const adjustStock = async (item: InventoryItem, quantityChange: number, note: string) => {
     if (demoMode) {
+      const nextOnHand = item.quantityOnHand + quantityChange;
+      if (quantityChange === 0 || nextOnHand < item.quantityReserved) {
+        setError('Số lượng thực tế không thể thấp hơn lượng hàng đang giữ.');
+        return false;
+      }
       setInventory((current) =>
         current.map((row) =>
           row.id === item.id
             ? {
                 ...row,
-                quantityOnHand: row.quantityOnHand + 5,
-                quantityAvailable: row.quantityAvailable + 5,
-                lowStock: false,
+                quantityOnHand: nextOnHand,
+                quantityAvailable: nextOnHand - row.quantityReserved,
+                lowStock: nextOnHand - row.quantityReserved <= row.lowStockThreshold,
+                updatedAt: new Date().toISOString(),
               }
             : row,
         ),
       );
-      return;
+      return true;
     }
     try {
       await api.adjustInventory(token, {
         sku: item.sku,
         warehouseCode: item.warehouseCode,
-        quantityChange: 5,
-        note: 'Nhập bổ sung nhanh từ dashboard',
+        quantityChange,
+        note,
       });
-      setInventory(await api.inventory(token));
+      const [nextInventory, nextMovements] = await Promise.all([
+        api.inventory(token),
+        api.inventoryMovements(token),
+      ]);
+      setInventory(nextInventory);
+      setInventoryMovements(nextMovements);
+      return true;
     } catch (caught) {
       setError(
         caught instanceof Error ? caught.message : 'Không thể cập nhật kho',
       );
+      return false;
     }
   };
 
@@ -875,7 +893,11 @@ export default function AdminPage() {
             <AffiliatePanel token={token} products={products} />
           )}
           {page === 'inventory' && (
-            <InventoryPanel inventory={inventory} onAddStock={addStock} />
+            <InventoryPanel
+              inventory={inventory}
+              movements={inventoryMovements}
+              onAdjustStock={adjustStock}
+            />
           )}
           {page === 'serials' && (
             <SerialPanel
@@ -1222,74 +1244,189 @@ function StatusBadge({ status }: { status: OrderStatus }) {
   return <Badge className={style}>{statusLabel[status]}</Badge>;
 }
 
+const movementLabel: Record<InventoryMovement['type'], string> = {
+  PURCHASE: 'Nhập hàng',
+  RESERVE: 'Giữ cho đơn',
+  RELEASE: 'Trả hàng giữ',
+  SALE: 'Xuất bán',
+  ADJUSTMENT: 'Điều chỉnh',
+};
+
+function isInventoryInconsistent(item: InventoryItem) {
+  return item.quantityOnHand < 0
+    || item.quantityReserved < 0
+    || item.quantityAvailable < 0
+    || item.quantityAvailable !== item.quantityOnHand - item.quantityReserved;
+}
+
 function InventoryPanel({
   inventory,
-  onAddStock,
+  movements,
+  onAdjustStock,
 }: {
   inventory: InventoryItem[];
-  onAddStock: (item: InventoryItem) => void;
+  movements: InventoryMovement[];
+  onAdjustStock: (item: InventoryItem, quantityChange: number, note: string) => Promise<boolean>;
 }) {
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<'ALL' | 'LOW' | 'RESERVED' | 'INCONSISTENT'>('ALL');
+  const [selectedId, setSelectedId] = useState('');
+  const [direction, setDirection] = useState<'IN' | 'OUT'>('IN');
+  const [quantity, setQuantity] = useState(1);
+  const [note, setNote] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [message, setMessage] = useState('');
+
+  const selected = inventory.find((item) => item.id === selectedId) ?? null;
+  const totals = useMemo(() => inventory.reduce((result, item) => ({
+    onHand: result.onHand + item.quantityOnHand,
+    reserved: result.reserved + item.quantityReserved,
+    available: result.available + item.quantityAvailable,
+    low: result.low + (item.lowStock ? 1 : 0),
+  }), { onHand: 0, reserved: 0, available: 0, low: 0 }), [inventory]);
+  const filtered = useMemo(() => {
+    const normalized = query.trim().toLocaleLowerCase('vi-VN');
+    return inventory.filter((item) => {
+      const matchesQuery = !normalized || `${item.sku} ${item.variantName} ${item.warehouseCode}`.toLocaleLowerCase('vi-VN').includes(normalized);
+      const matchesFilter = filter === 'ALL'
+        || (filter === 'LOW' && item.lowStock)
+        || (filter === 'RESERVED' && item.quantityReserved > 0)
+        || (filter === 'INCONSISTENT' && isInventoryInconsistent(item));
+      return matchesQuery && matchesFilter;
+    });
+  }, [filter, inventory, query]);
+  const visibleMovements = useMemo(() => selected
+    ? movements.filter((movement) => movement.sku === selected.sku && movement.warehouseCode === selected.warehouseCode)
+    : movements, [movements, selected]);
+  const invalidOutboundQuantity = direction === 'OUT'
+    && (!selected || selected.quantityAvailable < 1 || quantity > selected.quantityAvailable);
+
+  const submitAdjustment = async (event: SyntheticEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selected || submitting || quantity < 1 || !note.trim() || invalidOutboundQuantity) return;
+    const change = direction === 'IN' ? quantity : -quantity;
+    setSubmitting(true);
+    setMessage('');
+    const success = await onAdjustStock(selected, change, note.trim());
+    setSubmitting(false);
+    if (success) {
+      setMessage(`Đã ${direction === 'IN' ? 'nhập' : 'xuất điều chỉnh'} ${quantity} sản phẩm cho ${selected.sku}.`);
+      setQuantity(1);
+      setNote('');
+    }
+  };
+
   return (
     <section data-reveal="up">
-      <p className="text-sm text-muted-foreground">
-        Theo dõi số lượng thực tế, đang giữ và có thể bán
-      </p>
-      <h2 className="mt-1 text-3xl font-black tracking-tight">
-        Quản lý tồn kho
-      </h2>
-      <div data-spotlight className="motion-lift mt-7 rounded-3xl border bg-white p-6 shadow-sm">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>SKU / Biến thể</TableHead>
-              <TableHead>Kho</TableHead>
-              <TableHead>Thực tế</TableHead>
-              <TableHead>Đang giữ</TableHead>
-              <TableHead>Có thể bán</TableHead>
-              <TableHead>Trạng thái</TableHead>
-              <TableHead className="text-right">Nhập nhanh</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {inventory.map((item) => (
-              <TableRow key={item.id} className="transition-all duration-300 hover:bg-blue-50/60">
-                <TableCell>
-                  <span className="block font-semibold">{item.sku}</span>
-                  <small className="text-muted-foreground">
-                    {item.variantName}
-                  </small>
-                </TableCell>
-                <TableCell>{item.warehouseCode}</TableCell>
-                <TableCell>{item.quantityOnHand}</TableCell>
-                <TableCell>{item.quantityReserved}</TableCell>
-                <TableCell className="font-bold">
-                  {item.quantityAvailable}
-                </TableCell>
-                <TableCell>
-                  {item.lowStock ? (
-                    <Badge className="bg-amber-100 text-amber-700">
-                      <AlertTriangle /> Sắp hết
-                    </Badge>
-                  ) : (
-                    <Badge className="bg-emerald-100 text-emerald-700">
-                      <PackageCheck /> An toàn
-                    </Badge>
-                  )}
-                </TableCell>
-                <TableCell className="text-right">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => onAddStock(item)}
-                  >
-                    +5 sản phẩm
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+      <p className="text-sm text-muted-foreground">Theo dõi tồn thực tế, lượng đang giữ theo đơn và số có thể bán</p>
+      <h2 className="mt-1 text-3xl font-black tracking-tight">Quản lý tồn kho</h2>
+
+      <div className="motion-stagger mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          [Boxes, 'Tồn thực tế', totals.onHand, 'Tổng hàng đang nằm trong kho'],
+          [ClipboardList, 'Đang giữ', totals.reserved, 'Đã dành cho đơn chưa xuất'],
+          [PackageCheck, 'Có thể bán', totals.available, 'Thực tế trừ lượng đang giữ'],
+          [AlertTriangle, 'SKU sắp hết', totals.low, 'Theo ngưỡng cảnh báo từng SKU'],
+        ].map(([Icon, label, value, description]) => {
+          const ItemIcon = Icon as typeof Boxes;
+          return (
+            <article key={label as string} data-spotlight className="motion-lift rounded-2xl border bg-white p-5 shadow-sm">
+              <span className="grid size-10 place-items-center rounded-xl bg-blue-50 text-primary"><ItemIcon className="size-5" /></span>
+              <p className="mt-4 text-xs text-muted-foreground">{label as string}</p>
+              <strong className="mt-1 block text-3xl">{Number(value).toLocaleString('vi-VN')}</strong>
+              <p className="mt-1 text-xs text-muted-foreground">{description as string}</p>
+            </article>
+          );
+        })}
       </div>
+
+      <div className="motion-border-flow mt-6 grid gap-3 rounded-2xl border bg-white p-4 shadow-sm md:grid-cols-[1fr_220px]">
+        <div className="relative">
+          <Input aria-label="Tìm tồn kho" value={query} onChange={(event) => setQuery(event.target.value)} className="pl-9" placeholder="Tìm SKU, biến thể hoặc mã kho..." />
+          <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
+        </div>
+        <select aria-label="Lọc trạng thái tồn kho" value={filter} onChange={(event) => setFilter(event.target.value as typeof filter)} className="h-10 rounded-lg border bg-white px-3 text-sm">
+          <option value="ALL">Tất cả trạng thái</option>
+          <option value="LOW">Sắp hết hàng</option>
+          <option value="RESERVED">Có hàng đang giữ</option>
+          <option value="INCONSISTENT">Cần đối soát</option>
+        </select>
+      </div>
+
+      <div data-spotlight className="mt-5 overflow-hidden rounded-3xl border bg-white shadow-sm">
+        <div className="overflow-x-auto">
+          <Table className="min-w-[980px]">
+            <TableHeader>
+              <TableRow>
+                <TableHead>SKU / Biến thể</TableHead>
+                <TableHead>Kho</TableHead>
+                <TableHead>Thực tế</TableHead>
+                <TableHead>Đang giữ</TableHead>
+                <TableHead>Có thể bán</TableHead>
+                <TableHead>Cập nhật</TableHead>
+                <TableHead>Trạng thái</TableHead>
+                <TableHead className="text-right">Hành động</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filtered.map((item) => {
+                const inconsistent = isInventoryInconsistent(item);
+                const status = inconsistent ? 'Đối soát' : item.quantityAvailable < 1 ? 'Hết hàng' : item.lowStock ? 'Sắp hết' : item.quantityReserved > 0 ? 'Đang giữ' : 'An toàn';
+                const statusStyle = inconsistent || item.quantityAvailable < 1
+                  ? 'bg-rose-100 text-rose-700'
+                  : item.lowStock
+                    ? 'bg-amber-100 text-amber-700'
+                    : item.quantityReserved > 0
+                      ? 'bg-blue-100 text-blue-700'
+                      : 'bg-emerald-100 text-emerald-700';
+                return (
+                  <TableRow key={item.id} data-active={selectedId === item.id} className="transition-colors hover:bg-blue-50/60 data-[active=true]:bg-blue-50">
+                    <TableCell><span className="block font-semibold">{item.sku}</span><small className="text-muted-foreground">{item.variantName}</small></TableCell>
+                    <TableCell>{item.warehouseCode}</TableCell>
+                    <TableCell className="font-semibold">{item.quantityOnHand.toLocaleString('vi-VN')}</TableCell>
+                    <TableCell className={item.quantityReserved > 0 ? 'font-semibold text-blue-700' : ''}>{item.quantityReserved.toLocaleString('vi-VN')}</TableCell>
+                    <TableCell className="font-black">{item.quantityAvailable.toLocaleString('vi-VN')}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{new Date(item.updatedAt).toLocaleString('vi-VN')}</TableCell>
+                    <TableCell><Badge className={statusStyle}>{inconsistent && <AlertTriangle />}{status}</Badge></TableCell>
+                    <TableCell className="text-right"><Button type="button" size="sm" variant={selectedId === item.id ? 'default' : 'outline'} className="motion-press" onClick={() => { setSelectedId(item.id); setMessage(''); }}><PackagePlus /> Điều chỉnh</Button></TableCell>
+                  </TableRow>
+                );
+              })}
+              {!filtered.length && <TableRow><TableCell colSpan={8} className="py-12 text-center text-sm text-muted-foreground">Không có SKU phù hợp bộ lọc.</TableCell></TableRow>}
+            </TableBody>
+          </Table>
+        </div>
+      </div>
+
+      {selected && (
+        <form onSubmit={submitAdjustment} data-reveal="down" className="motion-border-flow mt-5 rounded-3xl border bg-white p-6 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div><p className="text-xs font-bold uppercase tracking-wider text-primary">Phiếu điều chỉnh kho</p><h3 className="mt-1 text-xl font-black">{selected.sku}</h3><p className="mt-1 text-xs text-muted-foreground">{selected.variantName} • {selected.warehouseCode}</p></div>
+            <Button type="button" size="sm" variant="ghost" onClick={() => { setSelectedId(''); setMessage(''); }}>Đóng</Button>
+          </div>
+          <div className="mt-5 grid gap-4 md:grid-cols-[180px_160px_1fr_auto] md:items-end">
+            <label htmlFor="inventory-adjustment-direction" className="text-xs font-semibold text-muted-foreground">Loại điều chỉnh<select id="inventory-adjustment-direction" value={direction} onChange={(event) => setDirection(event.target.value as 'IN' | 'OUT')} className="mt-1 block h-10 w-full rounded-lg border bg-white px-3 text-sm"><option value="IN">Nhập thêm</option><option value="OUT">Xuất/giảm tồn</option></select></label>
+            <label htmlFor="inventory-adjustment-quantity" className="text-xs font-semibold text-muted-foreground">Số lượng<Input id="inventory-adjustment-quantity" required type="number" min={1} max={direction === 'OUT' ? Math.max(1, selected.quantityAvailable) : undefined} value={quantity} onChange={(event) => setQuantity(Number(event.target.value))} className="mt-1" /></label>
+            <label htmlFor="inventory-adjustment-note" className="text-xs font-semibold text-muted-foreground">Lý do bắt buộc<Input id="inventory-adjustment-note" required value={note} onChange={(event) => setNote(event.target.value)} className="mt-1" placeholder="Ví dụ: Kiểm kê thực tế, hàng lỗi, nhập bổ sung..." /></label>
+            <Button type="submit" disabled={submitting || quantity < 1 || !note.trim() || invalidOutboundQuantity} className="motion-press motion-sheen h-10">{submitting ? <><Loader2 className="animate-spin" /> Đang lưu</> : 'Xác nhận'}</Button>
+          </div>
+          {direction === 'OUT' && <p className="mt-3 text-xs text-amber-700">Có thể giảm tối đa {selected.quantityAvailable.toLocaleString('vi-VN')} sản phẩm; {selected.quantityReserved.toLocaleString('vi-VN')} sản phẩm đang giữ cho đơn không được phép xuất điều chỉnh.</p>}
+          {message && <output className="mt-3 block rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">{message}</output>}
+        </form>
+      )}
+
+      <section className="mt-7 rounded-3xl border bg-white p-5 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-end justify-between gap-3"><div><h3 className="text-xl font-black">Nhật ký biến động</h3><p className="mt-1 text-xs text-muted-foreground">{selected ? `Đang lọc theo ${selected.sku} tại ${selected.warehouseCode}.` : 'Mỗi lần giữ, trả, bán, nhập hoặc điều chỉnh đều có số dư sau giao dịch.'}</p></div><Badge variant="outline">{visibleMovements.length} giao dịch gần nhất</Badge></div>
+        <div className="motion-stagger mt-5 space-y-3">
+          {visibleMovements.length ? visibleMovements.slice(0, 50).map((movement) => (
+            <article key={movement.id} className="motion-lift grid gap-3 rounded-2xl border p-4 md:grid-cols-[120px_1fr_auto] md:items-center">
+              <Badge variant="outline" className="w-fit">{movementLabel[movement.type]}</Badge>
+              <div><strong className="text-sm">{movement.sku}</strong><p className="mt-1 text-xs text-muted-foreground">{movement.warehouseCode}{movement.reference ? ` • ${movement.reference}` : ''} • {new Date(movement.createdAt).toLocaleString('vi-VN')}</p>{movement.note && <p className="mt-1 text-xs text-slate-600">{movement.note}</p>}</div>
+              <div className="text-left md:text-right"><strong className={movement.type === 'SALE' || (movement.type === 'ADJUSTMENT' && movement.quantity < 0) ? 'text-rose-700' : 'text-primary'}>{movement.type === 'RESERVE' ? `Giữ ${Math.abs(movement.quantity)}` : movement.type === 'RELEASE' ? `Trả ${Math.abs(movement.quantity)}` : `${movement.quantity > 0 ? '+' : ''}${movement.quantity}`}</strong><p className="mt-1 text-xs text-muted-foreground">Thực tế {movement.quantityOnHandAfter ?? '—'} • Giữ {movement.quantityReservedAfter ?? '—'} • Bán {movement.quantityAvailableAfter ?? '—'}</p></div>
+            </article>
+          )) : <div className="rounded-2xl border border-dashed p-10 text-center"><ClipboardList className="mx-auto size-7 text-muted-foreground" /><p className="mt-3 text-sm font-semibold">Chưa có biến động kho</p><p className="mt-1 text-xs text-muted-foreground">Nhật ký sẽ xuất hiện sau giao dịch kho đầu tiên.</p></div>}
+        </div>
+      </section>
     </section>
   );
 }

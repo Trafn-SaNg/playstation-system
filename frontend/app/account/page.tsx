@@ -46,6 +46,7 @@ import type {
   AdminReview,
   Coupon,
   CustomerProfile,
+  LoyaltySummary,
   Order,
   Product,
   SupportTicket,
@@ -101,6 +102,7 @@ export default function AccountPage() {
   const [error, setError] = useState('');
   const [restoring, setRestoring] = useState(true);
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
+  const [loyalty, setLoyalty] = useState<LoyaltySummary | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [claims, setClaims] = useState<WarrantyClaim[]>([]);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
@@ -122,14 +124,16 @@ export default function AccountPage() {
       api.customerReviews(accessToken),
       api.products(),
       api.coupons(),
+      api.customerLoyalty(accessToken),
     ]);
-    const [orderResult, claimResult, ticketResult, reviewResult, productResult, couponResult] = results;
+    const [orderResult, claimResult, ticketResult, reviewResult, productResult, couponResult, loyaltyResult] = results;
     if (orderResult.status === 'fulfilled') setOrders(orderResult.value);
     if (claimResult.status === 'fulfilled') setClaims(claimResult.value);
     if (ticketResult.status === 'fulfilled') setTickets(ticketResult.value);
     if (reviewResult.status === 'fulfilled') setReviews(reviewResult.value);
     if (productResult.status === 'fulfilled') setProducts(productResult.value);
     if (couponResult.status === 'fulfilled') setCoupons(couponResult.value);
+    if (loyaltyResult.status === 'fulfilled') setLoyalty(loyaltyResult.value);
     if (results.some((result) => result.status === 'rejected')) {
       setError('Một số dữ liệu tài khoản tạm thời chưa tải được. Vui lòng thử lại sau.');
     }
@@ -447,6 +451,7 @@ export default function AccountPage() {
             onClick={() => {
               clearAuthSession();
               setProfile(null);
+              setLoyalty(null);
               setOrders([]);
               setClaims([]);
               setTickets([]);
@@ -464,7 +469,7 @@ export default function AccountPage() {
             icon={Award}
             label="Hạng thành viên"
             value={profile.customerTier}
-            note={`${profile.loyaltyPoints.toLocaleString('vi-VN')} điểm`}
+            note={`${(loyalty?.balance ?? profile.loyaltyPoints).toLocaleString('vi-VN')} điểm khả dụng`}
           />
           <Metric
             icon={Boxes}
@@ -490,6 +495,7 @@ export default function AccountPage() {
         <Tabs defaultValue="orders" data-reveal="up" className="mt-7">
           <TabsList className="motion-lift h-10 max-w-full overflow-x-auto shadow-sm">
             <TabsTrigger value="orders">Đơn hàng</TabsTrigger>
+            <TabsTrigger value="membership">Điểm thành viên</TabsTrigger>
             <TabsTrigger value="vouchers">Ưu đãi</TabsTrigger>
             <TabsTrigger value="warranty">Bảo hành</TabsTrigger>
             <TabsTrigger value="support">Hỗ trợ</TabsTrigger>
@@ -558,6 +564,9 @@ export default function AccountPage() {
                 />
               )}
             </div>
+          </TabsContent>
+          <TabsContent value="membership" className="mt-5">
+            <MembershipPanel profile={profile} loyalty={loyalty} />
           </TabsContent>
           <TabsContent value="vouchers" className="mt-5">
             <div className="mb-5 flex items-end justify-between gap-4">
@@ -646,7 +655,7 @@ export default function AccountPage() {
               <label htmlFor="profile-addresses" className="mt-4 flex items-center gap-1 text-xs font-semibold text-muted-foreground"><MapPin className="size-3.5" /> Sổ địa chỉ — mỗi dòng một địa chỉ</label><Textarea id="profile-addresses" name="addresses" rows={5} defaultValue={profile.addresses.join('\n')} className="mt-1" placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành" />
               <Button type="submit" disabled={busy} className="motion-press motion-sheen mt-5"><Save /> Lưu hồ sơ</Button>
             </form>
-            <MembershipPanel profile={profile} />
+            <MembershipSnapshot profile={profile} loyalty={loyalty} />
           </TabsContent>
         </Tabs>
       </div>
@@ -841,24 +850,156 @@ function ReviewForm({
   );
 }
 
-function MembershipPanel({ profile }: { profile: CustomerProfile }) {
-  const levels = [
-    { name: 'MEMBER', points: 0 },
-    { name: 'SILVER', points: 1_000 },
-    { name: 'GOLD', points: 2_000 },
-    { name: 'PLATINUM', points: 5_000 },
-  ];
-  const currentIndex = Math.max(0, levels.findIndex((level) => level.name === profile.customerTier));
-  const next = levels[currentIndex + 1];
-  const currentMinimum = levels[currentIndex].points;
-  const progress = next ? Math.min(100, Math.max(0, (profile.loyaltyPoints - currentMinimum) / (next.points - currentMinimum) * 100)) : 100;
+const membershipLevels: Array<{
+  name: CustomerProfile['customerTier'];
+  points: number;
+}> = [
+  { name: 'MEMBER', points: 0 },
+  { name: 'SILVER', points: 1_000 },
+  { name: 'GOLD', points: 2_000 },
+  { name: 'PLATINUM', points: 5_000 },
+];
+const tierLabel: Record<CustomerProfile['customerTier'], string> = {
+  MEMBER: 'Thành viên',
+  SILVER: 'Bạc',
+  GOLD: 'Vàng',
+  PLATINUM: 'Bạch kim',
+};
+
+function membershipProgress(profile: CustomerProfile, loyalty: LoyaltySummary | null) {
+  const tier = loyalty?.tier ?? profile.customerTier;
+  const balance = loyalty?.balance ?? profile.loyaltyPoints;
+  const currentIndex = Math.max(0, membershipLevels.findIndex((level) => level.name === tier));
+  const fallbackNext = membershipLevels[currentIndex + 1];
+  const currentMinimum = membershipLevels[currentIndex]?.points ?? 0;
+  const nextTier = loyalty?.nextTier ?? fallbackNext?.name ?? null;
+  const nextThreshold = loyalty?.nextTierThreshold || fallbackNext?.points || currentMinimum;
+  const progress = loyalty
+    ? loyalty.progressPercent
+    : nextTier
+      ? ((balance - currentMinimum) / Math.max(1, nextThreshold - currentMinimum)) * 100
+      : 100;
+  return {
+    tier,
+    balance,
+    nextTier,
+    nextThreshold,
+    pointsToNext: loyalty?.pointsToNextTier ?? Math.max(0, nextThreshold - balance),
+    progress: Math.min(100, Math.max(0, progress)),
+  };
+}
+
+function MembershipPanel({
+  profile,
+  loyalty,
+}: {
+  profile: CustomerProfile;
+  loyalty: LoyaltySummary | null;
+}) {
+  const membership = membershipProgress(profile, loyalty);
+  const transactions = loyalty?.transactions ?? [];
+  const rateAmount = loyalty?.earnRateAmount ?? 10_000;
+  const ratePoints = loyalty?.earnRatePoints ?? 1;
   return (
-    <section data-spotlight className="motion-lift motion-sheen overflow-hidden rounded-2xl bg-[#07132f] p-6 text-white shadow-sm">
-      <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.18em] text-blue-300">PlayStation Membership</p><h3 className="mt-2 text-2xl font-black">Hạng {profile.customerTier}</h3></div><span className="grid size-12 place-items-center rounded-2xl bg-white/10"><Award /></span></div>
-      <strong className="mt-8 block text-3xl">{profile.loyaltyPoints.toLocaleString('vi-VN')} điểm</strong>
-      <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-blue-400 transition-[width] duration-700 ease-out" style={{ width: `${progress}%` }} /></div>
-      <p className="mt-3 text-xs text-blue-100/70">{next ? `Còn ${Math.max(0, next.points - profile.loyaltyPoints).toLocaleString('vi-VN')} điểm để lên hạng ${next.name}.` : 'Bạn đang ở hạng thành viên cao nhất.'}</p>
-      <div className="mt-6 grid grid-cols-2 gap-3 text-xs"><div className="rounded-xl bg-white/5 p-3"><strong className="block text-sm">1 điểm / 10.000đ</strong><span className="text-blue-100/60">Tích điểm từ đơn hoàn tất</span></div><div className="rounded-xl bg-white/5 p-3"><strong className="block text-sm">Ưu đãi riêng</strong><span className="text-blue-100/60">Voucher theo hạng thành viên</span></div></div>
+    <div className="grid gap-5 xl:grid-cols-[.82fr_1.18fr]">
+      <section data-spotlight className="motion-lift motion-sheen overflow-hidden rounded-3xl bg-[#07132f] p-6 text-white shadow-sm sm:p-8">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[.18em] text-blue-300">PlayStation Membership</p>
+            <h3 className="mt-2 text-3xl font-black">Hạng {tierLabel[membership.tier]}</h3>
+          </div>
+          <span className="grid size-12 place-items-center rounded-2xl bg-white/10"><Award /></span>
+        </div>
+        <p className="mt-8 text-xs font-semibold uppercase tracking-wider text-blue-100/60">Điểm khả dụng</p>
+        <strong className="mt-1 block text-4xl">{membership.balance.toLocaleString('vi-VN')}</strong>
+        <progress
+          className="sr-only"
+          aria-label="Tiến độ hạng thành viên"
+          max={100}
+          value={Math.round(membership.progress)}
+        />
+        <div
+          className="mt-5 h-2.5 overflow-hidden rounded-full bg-white/15"
+          aria-hidden="true"
+        >
+          <div className="h-full rounded-full bg-gradient-to-r from-blue-400 to-cyan-300 transition-[width] duration-700 ease-out" style={{ width: `${membership.progress}%` }} />
+        </div>
+        <div className="mt-3 flex items-start justify-between gap-3 text-xs text-blue-100/70">
+          <span>{Math.round(membership.progress)}% tiến độ</span>
+          <span className="text-right">{membership.nextTier ? `Còn ${membership.pointsToNext.toLocaleString('vi-VN')} điểm lên ${tierLabel[membership.nextTier]}` : 'Đã đạt hạng cao nhất'}</span>
+        </div>
+        <div className="mt-7 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+            <strong className="block text-lg">{ratePoints} điểm / {money.format(rateAmount)}</strong>
+            <span className="mt-1 block text-xs leading-5 text-blue-100/60">Điểm chỉ cộng một lần khi đơn được giao thành công.</span>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+            <strong className="block text-lg">{loyalty ? loyalty.lifetimePoints.toLocaleString('vi-VN') : '—'} điểm</strong>
+            <span className="mt-1 block text-xs leading-5 text-blue-100/60">Tổng điểm đã tích lũy trong toàn bộ thời gian.</span>
+          </div>
+        </div>
+        <p className="mt-5 rounded-2xl bg-blue-500/10 p-4 text-xs leading-6 text-blue-100/75">
+          Đơn bị hủy không phát sinh điểm. Mỗi giao dịch đều gắn với mã đơn để tránh cộng trùng và giúp bạn kiểm tra lại khi cần.
+        </p>
+      </section>
+
+      <section className="rounded-3xl border bg-card p-5 shadow-sm sm:p-7">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h3 className="text-xl font-black">Lịch sử điểm</h3>
+            <p className="mt-1 text-xs text-muted-foreground">Sổ giao dịch được cập nhật trực tiếp từ hệ thống đơn hàng.</p>
+          </div>
+          {loyalty && <Badge variant="outline">Số dư {loyalty.balance.toLocaleString('vi-VN')}</Badge>}
+        </div>
+        <div className="motion-stagger mt-5 space-y-3">
+          {transactions.length ? transactions.map((transaction) => {
+            const positive = transaction.points > 0;
+            return (
+              <article key={transaction.id} className="motion-lift grid gap-3 rounded-2xl border p-4 sm:grid-cols-[auto_1fr_auto] sm:items-center">
+                <span className={`grid size-10 place-items-center rounded-xl ${positive ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
+                  {positive ? <Award className="size-5" /> : <Gift className="size-5" />}
+                </span>
+                <div className="min-w-0">
+                  <strong className="block text-sm">{transaction.description}</strong>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {transaction.orderCode ? `${transaction.orderCode} • ` : ''}{new Date(transaction.createdAt).toLocaleString('vi-VN')}
+                  </p>
+                </div>
+                <div className="text-left sm:text-right">
+                  <strong className={positive ? 'text-emerald-700' : 'text-rose-700'}>{positive ? '+' : ''}{transaction.points.toLocaleString('vi-VN')}</strong>
+                  <p className="mt-1 text-xs text-muted-foreground">Số dư {transaction.balanceAfter.toLocaleString('vi-VN')}</p>
+                </div>
+              </article>
+            );
+          }) : (
+            <div className="rounded-2xl border border-dashed p-10 text-center">
+              <Clock3 className="mx-auto size-7 text-muted-foreground" />
+              <p className="mt-3 text-sm font-semibold">{loyalty ? 'Chưa có giao dịch điểm' : 'Lịch sử điểm đang được đồng bộ'}</p>
+              <p className="mt-1 text-xs text-muted-foreground">Lịch sử sẽ xuất hiện sau khi đơn hàng đủ điều kiện tích điểm.</p>
+            </div>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function MembershipSnapshot({
+  profile,
+  loyalty,
+}: {
+  profile: CustomerProfile;
+  loyalty: LoyaltySummary | null;
+}) {
+  const membership = membershipProgress(profile, loyalty);
+  return (
+    <section data-spotlight className="motion-lift overflow-hidden rounded-2xl bg-[#07132f] p-6 text-white shadow-sm">
+      <div className="flex items-start justify-between gap-4">
+        <div><p className="text-xs font-bold uppercase tracking-[.18em] text-blue-300">Tài khoản thành viên</p><h3 className="mt-2 text-2xl font-black">Hạng {tierLabel[membership.tier]}</h3></div>
+        <Award className="size-7 text-blue-300" />
+      </div>
+      <strong className="mt-7 block text-3xl">{membership.balance.toLocaleString('vi-VN')} điểm</strong>
+      <p className="mt-2 text-xs leading-5 text-blue-100/65">Xem chi tiết tiến độ hạng và từng giao dịch tại mục “Điểm thành viên”.</p>
     </section>
   );
 }

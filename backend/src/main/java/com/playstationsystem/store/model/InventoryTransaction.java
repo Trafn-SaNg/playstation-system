@@ -22,6 +22,9 @@ public class InventoryTransaction {
     private int quantity;
     private String reference;
     private String note;
+    private Integer quantityOnHandAfter;
+    private Integer quantityReservedAfter;
+    private Integer quantityAvailableAfter;
     private Instant createdAt;
 
     public enum TransactionType { PURCHASE, RESERVE, RELEASE, SALE, ADJUSTMENT }

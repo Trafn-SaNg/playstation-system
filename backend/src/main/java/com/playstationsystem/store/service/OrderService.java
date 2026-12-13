@@ -8,6 +8,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -32,16 +33,19 @@ public class OrderService {
     private final InventoryService inventoryService;
     private final CouponService couponService;
     private final SerialService serialService;
+    private final LoyaltyService loyaltyService;
 
     public OrderService(OrderRepository orders, ProductVariantRepository variants,
                         ProductService productService, InventoryService inventoryService,
-                        CouponService couponService, SerialService serialService) {
+                        CouponService couponService, SerialService serialService,
+                        LoyaltyService loyaltyService) {
         this.orders = orders;
         this.variants = variants;
         this.productService = productService;
         this.inventoryService = inventoryService;
         this.couponService = couponService;
         this.serialService = serialService;
+        this.loyaltyService = loyaltyService;
     }
 
     public Order create(CreateOrderRequest request) {
@@ -112,6 +116,7 @@ public class OrderService {
             order.getItems().forEach(item -> inventoryService.release(item.getSku(), item.getQuantity(), order.getCode()));
         }
         if (next == Order.OrderStatus.SHIPPING) {
+            preflightShipping(order);
             order.getItems().forEach(item -> {
                 ProductVariant variant = variants.findBySku(item.getSku()).orElse(null);
                 if (variant != null && variant.isSerialTracked()) {
@@ -122,7 +127,23 @@ public class OrderService {
         }
         order.setStatus(next);
         order.setUpdatedAt(Instant.now());
+        if (next == Order.OrderStatus.DELIVERED) {
+            loyaltyService.awardForDeliveredOrder(order);
+        }
         return orders.save(order);
+    }
+
+    private void preflightShipping(Order order) {
+        Map<String, Integer> quantitiesBySku = new LinkedHashMap<>();
+        order.getItems().forEach(item -> quantitiesBySku.merge(
+                item.getSku(), item.getQuantity(), Integer::sum));
+        quantitiesBySku.forEach((sku, quantity) -> {
+            inventoryService.ensureCanShip(sku, quantity);
+            ProductVariant variant = variants.findBySku(sku).orElse(null);
+            if (variant != null && variant.isSerialTracked()) {
+                serialService.ensureAvailable(sku, quantity);
+            }
+        });
     }
 
     public synchronized Order cancelByCustomer(String id, String email) {

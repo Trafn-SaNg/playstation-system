@@ -130,6 +130,20 @@ export type InventoryItem = {
   updatedAt: string;
 };
 
+export type InventoryMovement = {
+  id: string;
+  sku: string;
+  warehouseCode: string;
+  type: 'PURCHASE' | 'RESERVE' | 'RELEASE' | 'SALE' | 'ADJUSTMENT';
+  quantity: number;
+  quantityOnHandAfter?: number | null;
+  quantityReservedAfter?: number | null;
+  quantityAvailableAfter?: number | null;
+  reference?: string | null;
+  note?: string | null;
+  createdAt: string;
+};
+
 export type Dashboard = {
   totalProducts: number;
   totalOrders: number;
@@ -238,6 +252,30 @@ export type CustomerProfile = {
   customerTier: 'MEMBER' | 'SILVER' | 'GOLD' | 'PLATINUM';
   active: boolean;
   createdAt: string;
+};
+
+export type LoyaltyTransaction = {
+  id: string;
+  type: 'EARNED' | 'REDEEMED' | 'ADJUSTMENT' | 'WELCOME';
+  points: number;
+  balanceAfter: number;
+  orderId?: string | null;
+  orderCode?: string | null;
+  description: string;
+  createdAt: string;
+};
+
+export type LoyaltySummary = {
+  balance: number;
+  lifetimePoints: number;
+  tier: CustomerProfile['customerTier'];
+  nextTier?: CustomerProfile['customerTier'] | null;
+  nextTierThreshold: number;
+  pointsToNextTier: number;
+  progressPercent: number;
+  earnRateAmount: number;
+  earnRatePoints: number;
+  transactions: LoyaltyTransaction[];
 };
 
 export type WarrantyClaim = {

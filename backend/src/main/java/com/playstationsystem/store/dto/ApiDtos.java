@@ -7,6 +7,7 @@ import java.util.Map;
 
 import com.playstationsystem.store.model.Order;
 import com.playstationsystem.store.model.ChatConversation;
+import com.playstationsystem.store.model.InventoryTransaction;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.DecimalMax;
@@ -29,6 +30,14 @@ public final class ApiDtos {
                                        List<@NotBlank String> addresses) {}
     public record UserView(String id, String email, String fullName, String phone, List<String> addresses,
                            int loyaltyPoints, String customerTier, boolean active, Instant createdAt) {}
+    public record LoyaltyTransactionView(
+            String id, String type, int points, int balanceAfter,
+            String orderId, String orderCode, String description, Instant createdAt) {}
+    public record LoyaltySummaryView(
+            int balance, int lifetimePoints, String tier, String nextTier,
+            int nextTierThreshold, int pointsToNextTier, int progressPercent,
+            int earnRateAmount, int earnRatePoints,
+            List<LoyaltyTransactionView> transactions) {}
 
     public record VariantView(
             String id, String sku, String name, String edition, String region, String storage,
@@ -76,7 +85,9 @@ public final class ApiDtos {
     public record ReviewReplyRequest(@NotBlank @Size(max = 1000) String reply) {}
 
     public record OrderStatusRequest(@NotNull Order.OrderStatus status) {}
-    public record InventoryAdjustmentRequest(@NotBlank String sku, @NotBlank String warehouseCode, int quantityChange, String note) {}
+    public record InventoryAdjustmentRequest(
+            @NotBlank String sku, @NotBlank String warehouseCode,
+            int quantityChange, @NotBlank @Size(max = 500) String note) {}
 
     public record SerialBatchRequest(@NotBlank String sku, @NotBlank String warehouseCode,
                                      @NotEmpty List<@NotBlank String> serialNumbers) {}
@@ -148,6 +159,12 @@ public final class ApiDtos {
             String id, String sku, String variantName, String warehouseCode,
             int quantityOnHand, int quantityReserved, int quantityAvailable,
             int lowStockThreshold, boolean lowStock, Instant updatedAt) {}
+
+    public record InventoryMovementView(
+            String id, String sku, String warehouseCode,
+            InventoryTransaction.TransactionType type, int quantity,
+            Integer quantityOnHandAfter, Integer quantityReservedAfter, Integer quantityAvailableAfter,
+            String reference, String note, Instant createdAt) {}
 
     public record DashboardView(
             long totalProducts, long totalOrders, long pendingOrders, long lowStockItems,

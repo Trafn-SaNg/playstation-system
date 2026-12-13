@@ -3,6 +3,7 @@ package com.playstationsystem.store.controller;
 import static com.playstationsystem.store.dto.ApiDtos.DashboardView;
 import static com.playstationsystem.store.dto.ApiDtos.AnalyticsView;
 import static com.playstationsystem.store.dto.ApiDtos.InventoryAdjustmentRequest;
+import static com.playstationsystem.store.dto.ApiDtos.InventoryMovementView;
 import static com.playstationsystem.store.dto.ApiDtos.InventoryView;
 import static com.playstationsystem.store.dto.ApiDtos.OrderStatusRequest;
 import static com.playstationsystem.store.dto.ApiDtos.ProductSaveRequest;
@@ -78,6 +79,14 @@ public class AdminController {
     @PatchMapping("/inventory")
     public Inventory adjust(@Valid @RequestBody InventoryAdjustmentRequest request) {
         return inventoryService.adjust(request.sku(), request.warehouseCode(), request.quantityChange(), request.note());
+    }
+
+    @GetMapping("/inventory/movements")
+    public List<InventoryMovementView> inventoryMovements(
+            @RequestParam(required = false) String sku,
+            @RequestParam(required = false) String warehouseCode,
+            @RequestParam(defaultValue = "50") int limit) {
+        return inventoryService.movements(sku, warehouseCode, limit);
     }
 
     @GetMapping("/orders")

@@ -4,6 +4,7 @@ import static com.playstationsystem.store.dto.ApiDtos.ProfileUpdateRequest;
 import static com.playstationsystem.store.dto.ApiDtos.UserView;
 import static com.playstationsystem.store.dto.ApiDtos.CustomerOrderReviewRequest;
 import static com.playstationsystem.store.dto.ApiDtos.AdminReviewView;
+import static com.playstationsystem.store.dto.ApiDtos.LoyaltySummaryView;
 
 import java.util.List;
 import jakarta.validation.Valid;
@@ -23,6 +24,7 @@ import com.playstationsystem.store.service.AfterSalesService;
 import com.playstationsystem.store.service.CustomerService;
 import com.playstationsystem.store.service.OrderService;
 import com.playstationsystem.store.service.ReviewService;
+import com.playstationsystem.store.service.LoyaltyService;
 
 @RestController
 @RequestMapping("/api/customer")
@@ -31,13 +33,15 @@ public class CustomerController {
     private final AfterSalesService afterSales;
     private final OrderService orders;
     private final ReviewService reviews;
+    private final LoyaltyService loyalty;
 
     public CustomerController(CustomerService customers, AfterSalesService afterSales,
-                              OrderService orders, ReviewService reviews) {
+                              OrderService orders, ReviewService reviews, LoyaltyService loyalty) {
         this.customers = customers;
         this.afterSales = afterSales;
         this.orders = orders;
         this.reviews = reviews;
+        this.loyalty = loyalty;
     }
 
     @GetMapping("/profile")
@@ -50,6 +54,11 @@ public class CustomerController {
 
     @GetMapping("/orders")
     public List<Order> orders(@AuthenticationPrincipal Jwt jwt) { return customers.orders(jwt.getSubject()); }
+
+    @GetMapping("/loyalty")
+    public LoyaltySummaryView loyalty(@AuthenticationPrincipal Jwt jwt) {
+        return loyalty.summary(jwt.getSubject());
+    }
 
     @PatchMapping("/orders/{id}/cancel")
     public Order cancelOrder(@PathVariable String id, @AuthenticationPrincipal Jwt jwt) {

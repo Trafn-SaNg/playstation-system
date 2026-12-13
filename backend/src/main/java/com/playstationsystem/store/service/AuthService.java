@@ -51,7 +51,7 @@ public class AuthService {
         }
         User user = users.save(User.builder().email(request.email().trim().toLowerCase())
                 .password(passwordEncoder.encode(request.password())).fullName(request.fullName().trim())
-                .phone(request.phone().trim()).roles(Set.of("CUSTOMER")).loyaltyPoints(100)
+                .phone(request.phone().trim()).roles(Set.of("CUSTOMER")).loyaltyPoints(100).lifetimePoints(100)
                 .customerTier(User.CustomerTier.MEMBER).active(true).createdAt(Instant.now()).build());
         return issueToken(user);
     }

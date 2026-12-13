@@ -8,7 +8,10 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -52,12 +55,27 @@ public class ProcurementService {
     public PurchaseOrder createPurchaseOrder(PurchaseOrderCreateRequest request) {
         Supplier supplier = suppliers.findById(request.supplierId())
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Không tìm thấy nhà cung cấp"));
-        List<PurchaseOrder.PurchaseItem> lines = request.items().stream().map(line -> {
-            variants.findBySku(line.sku()).orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND,
-                    "Không tìm thấy SKU " + line.sku()));
-            return PurchaseOrder.PurchaseItem.builder().sku(line.sku()).quantity(line.quantity()).receivedQuantity(0)
-                    .unitCost(line.unitCost()).lineTotal(line.unitCost().multiply(BigDecimal.valueOf(line.quantity()))).build();
-        }).toList();
+        Map<String, PurchaseOrder.PurchaseItem> linesBySku = new LinkedHashMap<>();
+        request.items().forEach(line -> {
+            String sku = line.sku().trim().toUpperCase(Locale.ROOT);
+            variants.findBySku(sku).orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND,
+                    "Không tìm thấy SKU " + sku));
+            PurchaseOrder.PurchaseItem existing = linesBySku.get(sku);
+            if (existing == null) {
+                linesBySku.put(sku, PurchaseOrder.PurchaseItem.builder().sku(sku)
+                        .quantity(line.quantity()).receivedQuantity(0).unitCost(line.unitCost())
+                        .lineTotal(line.unitCost().multiply(BigDecimal.valueOf(line.quantity()))).build());
+                return;
+            }
+            if (existing.getUnitCost().compareTo(line.unitCost()) != 0) {
+                throw new BusinessException(HttpStatus.BAD_REQUEST,
+                        "SKU " + sku + " bị lặp với đơn giá khác nhau");
+            }
+            int combinedQuantity = existing.getQuantity() + line.quantity();
+            existing.setQuantity(combinedQuantity);
+            existing.setLineTotal(existing.getUnitCost().multiply(BigDecimal.valueOf(combinedQuantity)));
+        });
+        List<PurchaseOrder.PurchaseItem> lines = List.copyOf(linesBySku.values());
         BigDecimal total = lines.stream().map(PurchaseOrder.PurchaseItem::getLineTotal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         Instant now = Instant.now();
@@ -73,14 +91,27 @@ public class ProcurementService {
         if (order.getStatus() == PurchaseOrder.PurchaseStatus.RECEIVED || order.getStatus() == PurchaseOrder.PurchaseStatus.CANCELLED) {
             throw new BusinessException(HttpStatus.CONFLICT, "Phiếu nhập không thể tiếp nhận thêm");
         }
-        request.items().forEach(receipt -> {
-            PurchaseOrder.PurchaseItem line = order.getItems().stream().filter(item -> item.getSku().equals(receipt.sku()))
-                    .findFirst().orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "SKU không có trong phiếu nhập"));
-            if (line.getReceivedQuantity() + receipt.quantity() > line.getQuantity()) {
+        Map<String, Integer> receiptQuantities = new LinkedHashMap<>();
+        request.items().forEach(receipt -> receiptQuantities.merge(
+                receipt.sku().trim().toUpperCase(Locale.ROOT), receipt.quantity(), Integer::sum));
+        Map<String, PurchaseOrder.PurchaseItem> linesBySku = new LinkedHashMap<>();
+        order.getItems().forEach(line -> linesBySku.put(
+                line.getSku().trim().toUpperCase(Locale.ROOT), line));
+
+        receiptQuantities.forEach((sku, quantity) -> {
+            PurchaseOrder.PurchaseItem line = linesBySku.get(sku);
+            if (line == null) {
+                throw new BusinessException(HttpStatus.NOT_FOUND, "SKU " + sku + " không có trong phiếu nhập");
+            }
+            if (line.getReceivedQuantity() + quantity > line.getQuantity()) {
                 throw new BusinessException(HttpStatus.CONFLICT, "Số lượng nhận vượt quá số đã đặt cho " + line.getSku());
             }
-            inventory.receive(line.getSku(), InventoryService.MAIN_WAREHOUSE, receipt.quantity(), order.getCode());
-            line.setReceivedQuantity(line.getReceivedQuantity() + receipt.quantity());
+        });
+
+        receiptQuantities.forEach((sku, quantity) -> {
+            PurchaseOrder.PurchaseItem line = linesBySku.get(sku);
+            inventory.receive(line.getSku(), InventoryService.MAIN_WAREHOUSE, quantity, order.getCode());
+            line.setReceivedQuantity(line.getReceivedQuantity() + quantity);
         });
         boolean complete = order.getItems().stream().allMatch(line -> line.getReceivedQuantity() == line.getQuantity());
         order.setStatus(complete ? PurchaseOrder.PurchaseStatus.RECEIVED : PurchaseOrder.PurchaseStatus.PARTIALLY_RECEIVED);
