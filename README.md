@@ -88,12 +88,12 @@ docker compose logs --tail=100 backend frontend mongodb
 
 Nếu lệnh kiểm tra cấu hình hoặc build thất bại, đọc lỗi và xử lý trước khi tiếp tục. Lần đầu có thể mất thời gian tải image và dependency. MongoDB có healthcheck; backend chờ MongoDB healthy. Frontend chỉ phụ thuộc thứ tự khởi động backend, nên cần kiểm tra API sẵn sàng ở bước tiếp theo.
 
-| Dịch vụ | Địa chỉ trên máy | Tên container |
-| --- | --- | --- |
-| Frontend | http://localhost:3000 | playstation-system-web |
-| Backend API | http://localhost:8080/api/products | playstation-system-api |
-| Backend health | http://localhost:8080/actuator/health | playstation-system-api |
-| MongoDB | mongodb://localhost:27017/playstation_system | playstation-system-mongodb |
+| Dịch vụ        | Địa chỉ trên máy                             | Tên container              |
+| -------------- | -------------------------------------------- | -------------------------- |
+| Frontend       | http://localhost:3000                        | playstation-system-web     |
+| Backend API    | http://localhost:8080/api/products           | playstation-system-api     |
+| Backend health | http://localhost:8080/actuator/health        | playstation-system-api     |
+| MongoDB        | mongodb://localhost:27017/playstation_system | playstation-system-mongodb |
 
 ### 4. Kiểm tra sau khi khởi động
 
@@ -137,14 +137,14 @@ MongoDB lưu dữ liệu trong named volume `playstation-system-mongodb-data`. *
 
 ### 6. Xử lý lỗi thường gặp
 
-| Hiện tượng | Cách kiểm tra và xử lý |
-| --- | --- |
-| Không nhận diện lệnh `docker` | Kiểm tra đã cài Docker Desktop, đóng rồi mở lại PowerShell. |
-| Cannot connect to Docker daemon / lỗi named pipe | Mở Docker Desktop, đợi Engine sẵn sàng; kiểm tra `docker info` và chế độ Linux containers. |
-| WSL hoặc virtualization chưa sẵn sàng | Kiểm tra `wsl --status`, chạy `wsl --update`, bật ảo hóa và khởi động lại khi được yêu cầu. |
-| Port is already allocated | Kiểm tra lệnh bên dưới; dừng đúng dịch vụ đang chiếm cổng, chẳng hạn phiên chạy thủ công của dự án, rồi chạy lại Compose. |
-| Image/dependency không tải được | Kiểm tra Internet, proxy/VPN và log build; chạy lại `docker compose up -d --build` sau khi xử lý kết nối. |
-| Website mở được nhưng đăng nhập/API lỗi | Xem log backend và kiểm tra health/API trực tiếp; kiểm tra địa chỉ API và CORS. |
+| Hiện tượng                                       | Cách kiểm tra và xử lý                                                                                                    |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| Không nhận diện lệnh `docker`                    | Kiểm tra đã cài Docker Desktop, đóng rồi mở lại PowerShell.                                                               |
+| Cannot connect to Docker daemon / lỗi named pipe | Mở Docker Desktop, đợi Engine sẵn sàng; kiểm tra `docker info` và chế độ Linux containers.                                |
+| WSL hoặc virtualization chưa sẵn sàng            | Kiểm tra `wsl --status`, chạy `wsl --update`, bật ảo hóa và khởi động lại khi được yêu cầu.                               |
+| Port is already allocated                        | Kiểm tra lệnh bên dưới; dừng đúng dịch vụ đang chiếm cổng, chẳng hạn phiên chạy thủ công của dự án, rồi chạy lại Compose. |
+| Image/dependency không tải được                  | Kiểm tra Internet, proxy/VPN và log build; chạy lại `docker compose up -d --build` sau khi xử lý kết nối.                 |
+| Website mở được nhưng đăng nhập/API lỗi          | Xem log backend và kiểm tra health/API trực tiếp; kiểm tra địa chỉ API và CORS.                                           |
 
 Kiểm tra tiến trình đang nghe trên các cổng dự án:
 
@@ -181,29 +181,29 @@ Mã mời tạo tài khoản quản trị trong môi trường local: `PLAYSTATI
 
 ## API chính
 
-| Method | Endpoint | Mô tả |
-| --- | --- | --- |
-| POST | `/api/auth/login` | Đăng nhập quản trị hoặc khách hàng |
-| POST | `/api/auth/register` | Đăng ký tài khoản khách hàng |
-| GET | `/api/products` | Danh sách sản phẩm và tồn khả dụng |
-| GET | `/api/products/{slug}` | Chi tiết sản phẩm |
-| GET/POST | `/api/products/{slug}/reviews` | Xem và gửi đánh giá |
-| POST | `/api/coupons/validate` | Kiểm tra voucher |
-| POST | `/api/orders` | Tạo đơn và giữ tồn kho |
-| GET | `/api/orders/{code}` | Tra cứu đơn |
-| GET/PATCH | `/api/customer/profile` | Xem và cập nhật hồ sơ thành viên |
-| GET | `/api/customer/orders` | Lịch sử đơn hàng của thành viên |
-| GET/POST | `/api/warranty/*` | Tra cứu serial và tạo yêu cầu bảo hành |
-| GET/POST | `/api/support/*` | Tạo và tra cứu phiếu hỗ trợ |
-| GET | `/api/admin/dashboard` | Số liệu dashboard |
-| GET/PATCH | `/api/admin/inventory` | Xem và điều chỉnh kho |
-| GET | `/api/admin/orders` | Danh sách đơn |
-| PATCH | `/api/admin/orders/{id}/status` | Chuyển trạng thái đơn |
-| GET/POST | `/api/admin/serials` | Quản lý serial thiết bị |
-| GET/POST/PUT | `/api/admin/suppliers` | Quản lý nhà cung cấp |
-| GET/POST | `/api/admin/purchase-orders` | Danh sách và tạo phiếu nhập |
-| PATCH | `/api/admin/purchase-orders/{id}/receive` | Nhận hàng vào kho |
-| GET/PATCH | `/api/admin/customer-care/*` | Quản trị khách hàng, bảo hành và hỗ trợ |
+| Method       | Endpoint                                  | Mô tả                                   |
+| ------------ | ----------------------------------------- | --------------------------------------- |
+| POST         | `/api/auth/login`                         | Đăng nhập quản trị hoặc khách hàng      |
+| POST         | `/api/auth/register`                      | Đăng ký tài khoản khách hàng            |
+| GET          | `/api/products`                           | Danh sách sản phẩm và tồn khả dụng      |
+| GET          | `/api/products/{slug}`                    | Chi tiết sản phẩm                       |
+| GET/POST     | `/api/products/{slug}/reviews`            | Xem và gửi đánh giá                     |
+| POST         | `/api/coupons/validate`                   | Kiểm tra voucher                        |
+| POST         | `/api/orders`                             | Tạo đơn và giữ tồn kho                  |
+| GET          | `/api/orders/{code}`                      | Tra cứu đơn                             |
+| GET/PATCH    | `/api/customer/profile`                   | Xem và cập nhật hồ sơ thành viên        |
+| GET          | `/api/customer/orders`                    | Lịch sử đơn hàng của thành viên         |
+| GET/POST     | `/api/warranty/*`                         | Tra cứu serial và tạo yêu cầu bảo hành  |
+| GET/POST     | `/api/support/*`                          | Tạo và tra cứu phiếu hỗ trợ             |
+| GET          | `/api/admin/dashboard`                    | Số liệu dashboard                       |
+| GET/PATCH    | `/api/admin/inventory`                    | Xem và điều chỉnh kho                   |
+| GET          | `/api/admin/orders`                       | Danh sách đơn                           |
+| PATCH        | `/api/admin/orders/{id}/status`           | Chuyển trạng thái đơn                   |
+| GET/POST     | `/api/admin/serials`                      | Quản lý serial thiết bị                 |
+| GET/POST/PUT | `/api/admin/suppliers`                    | Quản lý nhà cung cấp                    |
+| GET/POST     | `/api/admin/purchase-orders`              | Danh sách và tạo phiếu nhập             |
+| PATCH        | `/api/admin/purchase-orders/{id}/receive` | Nhận hàng vào kho                       |
+| GET/PATCH    | `/api/admin/customer-care/*`              | Quản trị khách hàng, bảo hành và hỗ trợ |
 
 ## Cấu trúc
 
