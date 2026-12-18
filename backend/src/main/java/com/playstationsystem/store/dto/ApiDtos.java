@@ -104,6 +104,7 @@ public final class ApiDtos {
     public record WarrantyClaimCreateRequest(@NotBlank String serialNumber, @NotBlank String orderCode,
                                              @NotBlank String customerName, @Email @NotBlank String email,
                                              @NotBlank String phone, @NotBlank String issueDescription) {}
+    public record WarrantyLookupView(String serialNumber, String sku, String status, Instant warrantyUntil) {}
     public record WarrantyClaimStatusRequest(@NotNull com.playstationsystem.store.model.WarrantyClaim.ClaimStatus status,
                                              String technicianNote, Instant appointmentAt) {}
     public record SupportTicketCreateRequest(@NotBlank String category, @NotBlank String subject,
@@ -149,6 +150,21 @@ public final class ApiDtos {
     public record AffiliateQuoteView(
             String productId, boolean enabled, BigDecimal commissionRate,
             BigDecimal estimatedCommission, String currency) {}
+
+    public record NewsArticleRequest(
+            @NotNull Instant publishedAt,
+            @NotBlank @Size(max = 80) String category,
+            @NotBlank @Size(max = 200) String title,
+            @NotBlank @Size(max = 700) String summary,
+            @NotBlank @Size(max = 2000) String sourceUrl,
+            @NotBlank @Size(max = 2000) String imageUrl,
+            boolean published,
+            @Min(0) int sortOrder) {}
+    public record NewsArticlePublishRequest(boolean published) {}
+    public record NewsArticleView(
+            String id, String title, String summary, String category, String imageUrl,
+            String sourceUrl, Instant publishedAt, boolean published, int sortOrder,
+            Instant createdAt, Instant updatedAt) {}
 
     public record VariantSaveRequest(
             String id, @NotBlank String sku, @NotBlank String name, String edition, String region,

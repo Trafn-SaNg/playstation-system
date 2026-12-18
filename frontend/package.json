@@ -9,7 +9,7 @@
     "dev": "vinext dev",
     "build": "vinext build",
     "start": "wrangler dev --config dist/server/wrangler.json",
-    "lint": "oxlint app lib components/cart-provider.tsx components/wishlist-provider.tsx components/compare-provider.tsx components/store-header.tsx components/product-detail-client.tsx",
+    "lint": "oxlint app features components lib hooks types",
     "format": "oxfmt"
   },
   "dependencies": {

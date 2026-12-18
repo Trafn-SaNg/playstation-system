@@ -16,6 +16,8 @@ import com.playstationsystem.store.exception.BusinessException;
 import com.playstationsystem.store.model.SerialNumber;
 import com.playstationsystem.store.model.SupportTicket;
 import com.playstationsystem.store.model.WarrantyClaim;
+import com.playstationsystem.store.model.Order;
+import com.playstationsystem.store.repository.OrderRepository;
 import com.playstationsystem.store.repository.SerialNumberRepository;
 import com.playstationsystem.store.repository.SupportTicketRepository;
 import com.playstationsystem.store.repository.WarrantyClaimRepository;
@@ -26,10 +28,11 @@ public class AfterSalesService {
     private final SerialNumberRepository serials;
     private final WarrantyClaimRepository claims;
     private final SupportTicketRepository tickets;
+    private final OrderRepository orders;
 
     public AfterSalesService(SerialNumberRepository serials, WarrantyClaimRepository claims,
-                             SupportTicketRepository tickets) {
-        this.serials = serials; this.claims = claims; this.tickets = tickets;
+                             SupportTicketRepository tickets, OrderRepository orders) {
+        this.serials = serials; this.claims = claims; this.tickets = tickets; this.orders = orders;
     }
 
     public SerialNumber lookupWarranty(String serialNumber) {
@@ -38,6 +41,10 @@ public class AfterSalesService {
     }
 
     public synchronized WarrantyClaim createClaim(WarrantyClaimCreateRequest request) {
+        return createClaim(request, null);
+    }
+
+    public synchronized WarrantyClaim createClaim(WarrantyClaimCreateRequest request, String authenticatedEmail) {
         SerialNumber serial = lookupWarranty(request.serialNumber());
         if (serial.getOrderCode() == null || !serial.getOrderCode().equalsIgnoreCase(request.orderCode())) {
             throw new BusinessException(HttpStatus.CONFLICT, "Serial không thuộc mã đơn đã nhập");
@@ -45,10 +52,15 @@ public class AfterSalesService {
         if (serial.getWarrantyUntil() == null || serial.getWarrantyUntil().isBefore(Instant.now())) {
             throw new BusinessException(HttpStatus.CONFLICT, "Sản phẩm đã hết thời hạn bảo hành");
         }
+        String email = authenticatedEmail == null || authenticatedEmail.isBlank()
+                ? request.email().trim().toLowerCase() : authenticatedEmail.trim().toLowerCase();
+        Order ownerOrder = orders.findByCodeAndEmailIgnoreCase(request.orderCode().trim().toUpperCase(), email)
+                .orElseThrow(() -> new BusinessException(HttpStatus.FORBIDDEN,
+                        "Email không khớp với chủ sở hữu đơn hàng"));
         Instant now = Instant.now();
         String code = code("WR", now);
         WarrantyClaim claim = claims.save(WarrantyClaim.builder().code(code).serialNumber(serial.getSerialNumber())
-                .orderCode(request.orderCode()).customerName(request.customerName()).email(request.email().toLowerCase())
+                .orderCode(ownerOrder.getCode()).customerName(ownerOrder.getCustomerName()).email(email)
                 .phone(request.phone()).issueDescription(request.issueDescription()).status(WarrantyClaim.ClaimStatus.RECEIVED)
                 .createdAt(now).updatedAt(now).build());
         serial.setStatus(SerialNumber.SerialStatus.WARRANTY); serial.setUpdatedAt(now); serials.save(serial);
@@ -72,9 +84,15 @@ public class AfterSalesService {
     }
 
     public SupportTicket createTicket(SupportTicketCreateRequest request) {
+        return createTicket(request, null);
+    }
+
+    public SupportTicket createTicket(SupportTicketCreateRequest request, String authenticatedEmail) {
         Instant now = Instant.now();
+        String email = authenticatedEmail == null || authenticatedEmail.isBlank()
+                ? request.email().trim().toLowerCase() : authenticatedEmail.trim().toLowerCase();
         return tickets.save(SupportTicket.builder().code(code("SP", now)).category(request.category())
-                .subject(request.subject()).message(request.message()).email(request.email().toLowerCase())
+                .subject(request.subject()).message(request.message()).email(email)
                 .phone(request.phone()).priority(priority(request.category())).status(SupportTicket.TicketStatus.OPEN)
                 .createdAt(now).updatedAt(now).build());
     }

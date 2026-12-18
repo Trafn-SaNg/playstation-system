@@ -8,6 +8,12 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.regex.Pattern;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import com.playstationsystem.store.exception.BusinessException;
@@ -17,14 +23,51 @@ import com.playstationsystem.store.repository.CouponRepository;
 @Service
 public class CouponService {
     private final CouponRepository coupons;
+    private final MongoTemplate mongo;
 
-    public CouponService(CouponRepository coupons) {
+    public CouponService(CouponRepository coupons, MongoTemplate mongo) {
         this.coupons = coupons;
+        this.mongo = mongo;
     }
 
     public CouponValidationResponse validate(String code, BigDecimal subtotal) {
-        Coupon coupon = coupons.findByCodeIgnoreCase(code.trim())
+        Coupon coupon = find(code);
+        return quote(coupon, subtotal);
+    }
+
+    /**
+     * Atomically consumes one coupon use. Validation responses shown in the UI are previews only;
+     * checkout always calls this method again so two concurrent orders cannot exceed usageLimit.
+     */
+    public CouponValidationResponse consume(String code, BigDecimal subtotal) {
+        String normalized = normalize(code);
+        for (int attempt = 0; attempt < 5; attempt++) {
+            Coupon coupon = find(normalized);
+            CouponValidationResponse quote = quote(coupon, subtotal);
+            Query compareAndSet = Query.query(Criteria.where("_id").is(coupon.getId())
+                    .and("usedCount").is(coupon.getUsedCount()));
+            Coupon updated = mongo.findAndModify(compareAndSet, new Update().inc("usedCount", 1),
+                    FindAndModifyOptions.options().returnNew(true), Coupon.class);
+            if (updated != null) return quote;
+        }
+        throw new BusinessException(HttpStatus.CONFLICT,
+                "Mã ưu đãi vừa được sử dụng bởi đơn khác, vui lòng thử lại");
+    }
+
+    public void release(String code) {
+        if (code == null || code.isBlank()) return;
+        Query query = Query.query(Criteria.where("code")
+                .regex("^" + Pattern.quote(code.trim()) + "$", "i")
+                .and("usedCount").gt(0));
+        mongo.findAndModify(query, new Update().inc("usedCount", -1), Coupon.class);
+    }
+
+    private Coupon find(String code) {
+        return coupons.findByCodeIgnoreCase(normalize(code))
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Mã ưu đãi không tồn tại"));
+    }
+
+    private CouponValidationResponse quote(Coupon coupon, BigDecimal subtotal) {
         Instant now = Instant.now();
         if (!coupon.isActive() || (coupon.getStartsAt() != null && now.isBefore(coupon.getStartsAt()))
                 || (coupon.getEndsAt() != null && now.isAfter(coupon.getEndsAt()))) {
@@ -62,11 +105,10 @@ public class CouponService {
                 .toList();
     }
 
-    public synchronized void markUsed(String code) {
-        if (code == null || code.isBlank()) return;
-        coupons.findByCodeIgnoreCase(code).ifPresent(coupon -> {
-            coupon.setUsedCount(coupon.getUsedCount() + 1);
-            coupons.save(coupon);
-        });
+    private String normalize(String code) {
+        if (code == null || code.isBlank()) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Mã ưu đãi không được để trống");
+        }
+        return code.trim();
     }
 }

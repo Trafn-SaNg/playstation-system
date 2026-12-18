@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
-import { ChatWidget } from '@/components/chat-widget';
-import { MotionRuntime } from '@/components/motion-runtime';
+import { MotionRuntime } from '@/components/motion/motion-runtime';
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'),
@@ -26,7 +25,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <MotionRuntime />
         <div className="site-page-enter">{children}</div>
-        <ChatWidget />
       </body>
     </html>
   );

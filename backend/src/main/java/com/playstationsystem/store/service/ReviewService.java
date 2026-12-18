@@ -37,13 +37,24 @@ public class ReviewService {
     }
 
     public ReviewView create(String slug, ReviewCreateRequest request) {
+        return create(slug, request, request.email(), request.customerName());
+    }
+
+    public ReviewView create(String slug, ReviewCreateRequest request, String authenticatedEmail,
+                             String authenticatedName) {
         Product product = product(slug);
-        boolean verified = orders.existsByEmailIgnoreCaseAndItemsProductIdAndStatusIn(request.email(), product.getId(),
+        boolean verified = orders.existsByEmailIgnoreCaseAndItemsProductIdAndStatusIn(authenticatedEmail, product.getId(),
                 List.of(com.playstationsystem.store.model.Order.OrderStatus.DELIVERED,
                         com.playstationsystem.store.model.Order.OrderStatus.COMPLETED));
-        Review saved = reviews.save(Review.builder().productId(product.getId()).customerName(request.customerName())
-                .email(request.email().toLowerCase()).rating(request.rating()).title(request.title())
-                .comment(request.comment()).verifiedPurchase(verified).approved(true).createdAt(Instant.now()).build());
+        if (!verified) {
+            throw new BusinessException(HttpStatus.FORBIDDEN,
+                    "Chỉ khách đã nhận sản phẩm mới có thể gửi đánh giá");
+        }
+        String customerName = authenticatedName == null || authenticatedName.isBlank()
+                ? request.customerName().trim() : authenticatedName.trim();
+        Review saved = reviews.save(Review.builder().productId(product.getId()).customerName(customerName)
+                .email(authenticatedEmail.trim().toLowerCase()).rating(request.rating()).title(request.title())
+                .comment(request.comment()).verifiedPurchase(true).approved(true).createdAt(Instant.now()).build());
         return toView(saved);
     }
 

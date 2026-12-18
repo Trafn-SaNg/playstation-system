@@ -39,8 +39,7 @@ public class DashboardService {
         for (Order.OrderStatus status : Order.OrderStatus.values()) {
             byStatus.put(status.name(), orders.countByStatus(status));
         }
-        BigDecimal revenue = orders.findAll().stream()
-                .filter(order -> order.getStatus() == Order.OrderStatus.COMPLETED)
+        BigDecimal revenue = orders.findByStatus(Order.OrderStatus.COMPLETED).stream()
                 .map(Order::getTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
         long lowStock = inventory.list().stream().filter(view -> view.lowStock()).count();
         return new DashboardView(products.count(), orders.count(), orders.countByStatus(Order.OrderStatus.PENDING),
@@ -52,8 +51,8 @@ public class DashboardService {
         ZoneId zone = ZoneId.of("Asia/Bangkok");
         LocalDate today = LocalDate.now(zone);
         Instant from = today.minusDays(days - 1L).atStartOfDay(zone).toInstant();
-        List<Order> periodOrders = orders.findAllByOrderByCreatedAtDesc().stream()
-                .filter(order -> order.getCreatedAt() != null && !order.getCreatedAt().isBefore(from))
+        List<Order> periodOrders = orders.findByCreatedAtGreaterThanEqualOrderByCreatedAtDesc(from).stream()
+                .filter(order -> order.getCreatedAt() != null)
                 .toList();
         List<Order> fulfilled = periodOrders.stream()
                 .filter(order -> order.getStatus() == Order.OrderStatus.DELIVERED

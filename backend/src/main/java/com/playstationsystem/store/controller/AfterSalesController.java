@@ -2,9 +2,12 @@ package com.playstationsystem.store.controller;
 
 import static com.playstationsystem.store.dto.ApiDtos.SupportTicketCreateRequest;
 import static com.playstationsystem.store.dto.ApiDtos.WarrantyClaimCreateRequest;
+import static com.playstationsystem.store.dto.ApiDtos.WarrantyLookupView;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,20 +28,24 @@ public class AfterSalesController {
     public AfterSalesController(AfterSalesService afterSales) { this.afterSales = afterSales; }
 
     @GetMapping("/api/warranty/{serialNumber}")
-    public SerialNumber lookupWarranty(@PathVariable String serialNumber) {
-        return afterSales.lookupWarranty(serialNumber);
+    public WarrantyLookupView lookupWarranty(@PathVariable String serialNumber) {
+        SerialNumber serial = afterSales.lookupWarranty(serialNumber);
+        return new WarrantyLookupView(serial.getSerialNumber(), serial.getSku(),
+                serial.getStatus().name(), serial.getWarrantyUntil());
     }
 
     @PostMapping("/api/warranty/claims")
     @ResponseStatus(HttpStatus.CREATED)
-    public WarrantyClaim createClaim(@Valid @RequestBody WarrantyClaimCreateRequest request) {
-        return afterSales.createClaim(request);
+    public WarrantyClaim createClaim(@Valid @RequestBody WarrantyClaimCreateRequest request,
+                                     @AuthenticationPrincipal Jwt jwt) {
+        return afterSales.createClaim(request, jwt == null ? null : jwt.getSubject());
     }
 
     @PostMapping("/api/support/tickets")
     @ResponseStatus(HttpStatus.CREATED)
-    public SupportTicket createTicket(@Valid @RequestBody SupportTicketCreateRequest request) {
-        return afterSales.createTicket(request);
+    public SupportTicket createTicket(@Valid @RequestBody SupportTicketCreateRequest request,
+                                      @AuthenticationPrincipal Jwt jwt) {
+        return afterSales.createTicket(request, jwt == null ? null : jwt.getSubject());
     }
 
     @GetMapping("/api/support/tickets/{code}")

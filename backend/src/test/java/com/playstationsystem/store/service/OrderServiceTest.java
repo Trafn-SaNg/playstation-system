@@ -55,12 +55,44 @@ class OrderServiceTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         Order result = service.create(new CreateOrderRequest("Nguyen Van A", "a@example.com", "0901234567",
-                "Quan 3, TP HCM", List.of(new CartLine("v1", 1)), Order.PaymentMethod.COD, null, null));
+                "Quan 3, TP HCM", List.of(new CartLine("v1", 1)), Order.PaymentMethod.COD, null, null),
+                "a@example.com", "Nguyen Van A");
 
         assertThat(result.getSubtotal()).isEqualByComparingTo("13990000");
         assertThat(result.getShippingFee()).isZero();
         assertThat(result.getStatus()).isEqualTo(Order.OrderStatus.PENDING);
         verify(inventoryService).reserve("PS5-SLIM", 1, result.getCode());
+    }
+
+    @Test
+    void rejectsUnauthenticatedCheckoutBeforeReservingStock() {
+        CreateOrderRequest request = new CreateOrderRequest("Nguyen Van A", "a@example.com", "0901234567",
+                "Quan 3, TP HCM", List.of(new CartLine("v1", 1)), Order.PaymentMethod.COD, null, null);
+
+        assertThatThrownBy(() -> service.create(request, null, null))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("đăng nhập");
+
+        verify(variants, never()).findById(anyString());
+        verify(inventoryService, never()).reserve(anyString(), anyInt(), anyString());
+        verify(orders, never()).save(any(Order.class));
+    }
+
+    @Test
+    void authenticatedCheckoutUsesJwtIdentityInsteadOfSubmittedEmail() {
+        Product product = Product.builder().id("p1").name("PS5 Slim").imageUrl("image").active(true).build();
+        ProductVariant variant = ProductVariant.builder().id("v1").productId("p1").sku("PS5-SLIM")
+                .name("Standard").price(new BigDecimal("13990000")).build();
+        when(variants.findById("v1")).thenReturn(Optional.of(variant));
+        when(productService.getEntity("p1")).thenReturn(product);
+        when(orders.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Order result = service.create(new CreateOrderRequest("Tên giả", "victim@example.com", "0901234567",
+                "Quan 3, TP HCM", List.of(new CartLine("v1", 1)), Order.PaymentMethod.COD, null, null),
+                "owner@example.com", "Chủ tài khoản");
+
+        assertThat(result.getEmail()).isEqualTo("owner@example.com");
+        assertThat(result.getCustomerName()).isEqualTo("Chủ tài khoản");
     }
 
     @Test

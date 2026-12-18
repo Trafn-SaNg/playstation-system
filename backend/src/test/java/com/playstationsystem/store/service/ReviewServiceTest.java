@@ -14,6 +14,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import com.playstationsystem.store.dto.ApiDtos.CustomerOrderReviewRequest;
 import com.playstationsystem.store.dto.ApiDtos.ReviewReplyRequest;
+import com.playstationsystem.store.dto.ApiDtos.ReviewCreateRequest;
 import com.playstationsystem.store.exception.BusinessException;
 import com.playstationsystem.store.model.Order;
 import com.playstationsystem.store.model.Product;
@@ -80,6 +81,37 @@ class ReviewServiceTest {
         assertThat(result.shopReply()).isEqualTo("Cảm ơn bạn đã ủng hộ shop.");
         assertThat(result.shopRepliedBy()).isEqualTo("Quản trị viên");
         assertThat(result.shopRepliedAt()).isNotNull();
+    }
+
+    @Test
+    void publicProductReviewUsesAuthenticatedIdentityAndRequiresPurchase() {
+        Product product = Product.builder().id("p1").slug("ps5-slim").name("PlayStation 5 Slim").active(true).build();
+        when(products.findBySlugAndActiveTrue("ps5-slim")).thenReturn(Optional.of(product));
+        when(orders.existsByEmailIgnoreCaseAndItemsProductIdAndStatusIn(
+                org.mockito.ArgumentMatchers.eq("buyer@example.com"), org.mockito.ArgumentMatchers.eq("p1"), any()))
+                .thenReturn(true);
+        when(reviews.save(any(Review.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var result = service.create("ps5-slim",
+                new ReviewCreateRequest("Tên giả", "attacker@example.com", 5, "Rất tốt", "Sản phẩm tốt"),
+                "buyer@example.com", "Người mua thật");
+
+        assertThat(result.customerName()).isEqualTo("Người mua thật");
+        assertThat(result.verifiedPurchase()).isTrue();
+    }
+
+    @Test
+    void rejectsReviewWithoutDeliveredPurchase() {
+        Product product = Product.builder().id("p1").slug("ps5-slim").name("PlayStation 5 Slim").active(true).build();
+        when(products.findBySlugAndActiveTrue("ps5-slim")).thenReturn(Optional.of(product));
+        when(orders.existsByEmailIgnoreCaseAndItemsProductIdAndStatusIn(
+                org.mockito.ArgumentMatchers.eq("buyer@example.com"), org.mockito.ArgumentMatchers.eq("p1"), any()))
+                .thenReturn(false);
+
+        assertThatThrownBy(() -> service.create("ps5-slim",
+                new ReviewCreateRequest("Buyer", "buyer@example.com", 5, "Rất tốt", "Sản phẩm tốt"),
+                "buyer@example.com", "Buyer"))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("đã nhận sản phẩm");
     }
 
     private Order deliveredOrder() {

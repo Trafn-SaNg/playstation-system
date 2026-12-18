@@ -1,42 +1,6 @@
-import type { AdminAnalytics, AdminReview, AffiliateProgram, AffiliateQuote, ChatConversation, Coupon, CouponQuote, CustomerProfile, Dashboard, InventoryItem, InventoryMovement, LoyaltySummary, MarketingCampaign, Order, OrderStatus, Product, PurchaseOrder, Review, SerialNumber, Supplier, SupportTicket, WarrantyClaim } from './types';
-
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080/api';
-
-export class ApiError extends Error {
-  constructor(message: string, readonly status: number) {
-    super(message);
-    this.name = 'ApiError';
-  }
-}
-
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const headers = new Headers(init?.headers);
-  if (!headers.has('Content-Type') && !(init?.body instanceof FormData)) {
-    headers.set('Content-Type', 'application/json');
-  }
-  let response: Response;
-  try {
-    response = await fetch(`${API_URL}${path}`, {
-      ...init,
-      headers,
-      signal: init?.signal ?? AbortSignal.timeout(15_000),
-    });
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'TimeoutError') {
-      throw new Error('Máy chủ phản hồi quá lâu. Vui lòng thử lại.');
-    }
-    throw new Error('Không thể kết nối máy chủ PlayStation System tại localhost:8080.');
-  }
-  if (!response.ok) {
-    const body: unknown = await response.json().catch(() => null);
-    const message = body && typeof body === 'object' && 'message' in body && typeof body.message === 'string'
-      ? body.message
-      : 'Yêu cầu thất bại';
-    throw new ApiError(message, response.status);
-  }
-  if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
-}
+import type { AdminAnalytics, AdminReview, AffiliateProgram, AffiliateQuote, ChatConversation, Coupon, CouponQuote, CustomerProfile, Dashboard, InventoryItem, InventoryMovement, LoyaltySummary, MarketingCampaign, Order, OrderStatus, Product, PurchaseOrder, Review, SerialNumber, Supplier, SupportTicket, WarrantyClaim, WarrantyLookup } from './types';
+import { request } from './http/client';
+export { ApiError, API_URL } from './http/client';
 
 export const api = {
   products: () => request<Product[]>('/products'),
@@ -62,9 +26,9 @@ export const api = {
   startCustomerChat: (token: string, payload: unknown) => request<ChatConversation>('/customer/chats', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
   sendCustomerChatMessage: (token: string, id: string, message: string) => request<ChatConversation>(`/customer/chats/${id}/messages`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ message }) }),
   readCustomerChat: (token: string, id: string) => request<ChatConversation>(`/customer/chats/${id}/read`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` } }),
-  lookupWarranty: (serial: string) => request<SerialNumber>(`/warranty/${encodeURIComponent(serial)}`),
-  createWarrantyClaim: (payload: unknown) => request<WarrantyClaim>('/warranty/claims', { method: 'POST', body: JSON.stringify(payload) }),
-  createSupportTicket: (payload: unknown) => request<SupportTicket>('/support/tickets', { method: 'POST', body: JSON.stringify(payload) }),
+  lookupWarranty: (serial: string) => request<WarrantyLookup>(`/warranty/${encodeURIComponent(serial)}`),
+  createWarrantyClaim: (payload: unknown, token?: string) => request<WarrantyClaim>('/warranty/claims', { method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : undefined, body: JSON.stringify(payload) }),
+  createSupportTicket: (payload: unknown, token?: string) => request<SupportTicket>('/support/tickets', { method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : undefined, body: JSON.stringify(payload) }),
   lookupSupportTicket: (code: string, email: string) => request<SupportTicket>(`/support/tickets/${encodeURIComponent(code)}?email=${encodeURIComponent(email)}`),
   dashboard: (token: string) => request<Dashboard>('/admin/dashboard', { headers: { Authorization: `Bearer ${token}` } }),
   analytics: (token: string, days: 1 | 7 | 30 | 60) => request<AdminAnalytics>(`/admin/analytics?days=${days}`, { headers: { Authorization: `Bearer ${token}` } }),

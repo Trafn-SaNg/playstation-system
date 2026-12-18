@@ -48,12 +48,16 @@ public class OrderService {
         this.loyaltyService = loyaltyService;
     }
 
-    public Order create(CreateOrderRequest request) {
+    public Order create(CreateOrderRequest request, String authenticatedEmail, String authenticatedName) {
+        if (authenticatedEmail == null || authenticatedEmail.isBlank()) {
+            throw new BusinessException(HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập để thanh toán");
+        }
         Instant now = Instant.now();
         String code = "PS" + CODE_TIME.format(now)
                 + UUID.randomUUID().toString().substring(0, 4).toUpperCase(Locale.ROOT);
         List<Order.OrderItem> orderItems = new ArrayList<>();
         List<ReservedItem> reserved = new ArrayList<>();
+        String consumedCoupon = null;
 
         try {
             for (var line : request.items()) {
@@ -80,21 +84,35 @@ public class OrderService {
             BigDecimal discount = BigDecimal.ZERO;
             String couponCode = null;
             if (request.couponCode() != null && !request.couponCode().isBlank()) {
-                var quote = couponService.validate(request.couponCode(), subtotal);
+                var quote = couponService.consume(request.couponCode(), subtotal);
                 discount = quote.discount();
                 couponCode = quote.code();
+                consumedCoupon = couponCode;
             }
-            Order saved = orders.save(Order.builder().code(code).customerName(request.customerName()).email(request.email())
+            String orderEmail = authenticatedEmail.trim().toLowerCase(Locale.ROOT);
+            String orderCustomerName = authenticatedName == null || authenticatedName.isBlank()
+                    ? request.customerName().trim() : authenticatedName.trim();
+            Order saved = orders.save(Order.builder().code(code).customerName(orderCustomerName).email(orderEmail)
                     .phone(request.phone()).shippingAddress(request.shippingAddress()).items(orderItems)
                     .subtotal(subtotal).shippingFee(shipping).discount(discount)
                     .total(subtotal.add(shipping).subtract(discount).max(BigDecimal.ZERO))
                     .couponCode(couponCode).customerNote(request.customerNote())
                     .paymentMethod(request.paymentMethod()).status(Order.OrderStatus.PENDING)
                     .createdAt(now).updatedAt(now).build());
-            couponService.markUsed(couponCode);
             return saved;
         } catch (RuntimeException exception) {
-            reserved.forEach(item -> inventoryService.release(item.sku(), item.quantity(), code));
+            for (ReservedItem item : reserved) {
+                try {
+                    inventoryService.release(item.sku(), item.quantity(), code);
+                } catch (RuntimeException rollbackError) {
+                    exception.addSuppressed(rollbackError);
+                }
+            }
+            try {
+                couponService.release(consumedCoupon);
+            } catch (RuntimeException rollbackError) {
+                exception.addSuppressed(rollbackError);
+            }
             throw exception;
         }
     }

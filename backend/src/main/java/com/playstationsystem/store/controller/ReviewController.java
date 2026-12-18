@@ -6,6 +6,8 @@ import static com.playstationsystem.store.dto.ApiDtos.ReviewView;
 import java.util.List;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -27,7 +29,8 @@ public class ReviewController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ReviewView create(@PathVariable String slug, @Valid @RequestBody ReviewCreateRequest request) {
-        return reviews.create(slug, request);
+    public ReviewView create(@PathVariable String slug, @Valid @RequestBody ReviewCreateRequest request,
+                             @AuthenticationPrincipal Jwt jwt) {
+        return reviews.create(slug, request, jwt.getSubject(), jwt.getClaimAsString("name"));
     }
 }
